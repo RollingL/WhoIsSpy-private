@@ -16,7 +16,7 @@ export function serviceWorker(version: string): Plugin {
       const built = Object.keys(bundle)
         .filter((f) => /\.(js|css)$/.test(f))
         .map((f) => `/${f}`);
-      const icons = readdirSync("public/icons").map((f) => `/icons/${f}`);
+      const icons = readdirSync("public/icons").filter((f) => /\.(png|svg)$/.test(f)).map((f) => `/icons/${f}`);
       const assets = ["/", "/manifest.webmanifest", ...icons, ...built].sort();
       const hash = createHash("sha256").update(assets.join("|")).digest("hex").slice(0, 8);
       const source = readFileSync("src/client/sw.js", "utf8")

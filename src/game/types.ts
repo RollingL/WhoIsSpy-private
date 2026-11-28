@@ -43,7 +43,7 @@ export interface Game {
 }
 
 export interface RoomState {
-  /** 状态版本，每次变化加一 */
+  /** 状态版本：由持久化层（Durable Object）在状态确实变化时加一 */
   v: number;
   phase: Phase;
   endsAt: number | null;

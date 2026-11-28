@@ -4,7 +4,7 @@
  * 本文件是模板，构建时由 scripts/vite-sw-plugin.ts 注入资源清单。
  */
 const CACHE = "__CACHE__";
-const ASSETS = ["__ASSETS__"];
+const ASSETS = "__ASSETS__";
 
 self.addEventListener("install", (event) => {
   // 不调用 skipWaiting：新版本安装后先等待，由页面提示用户、在合适的时机再切换

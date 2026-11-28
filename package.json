@@ -17,7 +17,7 @@
     "test:all": "npm run test && npm run test:e2e",
     "words:check": "node scripts/check-words.mjs",
     "icons": "node scripts/make-icons.mjs",
-    "types": "wrangler types"
+    "types": "wrangler types --strict-vars false"
   },
   "dependencies": {
     "react": "^19.3.1",

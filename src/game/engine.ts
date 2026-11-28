@@ -357,7 +357,6 @@ export class Engine {
     const empty = Object.keys(s.users).length === 0;
     if (!empty) s.idleSince = null;
     else if (s.idleSince === null) s.idleSince = now;
-    s.v++;
   }
 
   private canStart(): boolean {

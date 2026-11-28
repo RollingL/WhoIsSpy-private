@@ -22,6 +22,7 @@ export function viewFor(engine: Engine, uid: string): RoomView {
     me: uid,
     settings: engine.settings(),
     mode: engine.mode(),
+    undercover: s.undercover ?? 0,
     users: Object.values(s.users).map(({ id, name, avatar, seat, ready, online }) => ({
       id,
       name,
@@ -43,8 +44,8 @@ function gameView(g: Game, uid: string): GameView {
     name: p.name,
     alive: p.alive,
     out: p.out,
-    // 身份只在出局或终局后公开
-    ...(over || !p.alive ? { role: p.role } : {}),
+    // 身份只在出局或终局后公开（正在猜词的白板已被投出，身份同样公开）
+    ...(over || !p.alive || p.id === g.guesser ? { role: p.role } : {}),
   }));
   const view: GameView = {
     id: g.id,
@@ -62,8 +63,9 @@ function gameView(g: Game, uid: string): GameView {
     confirmed: g.confirms,
     voted: Object.keys(g.ballots),
     candidates: g.rounds[g.rounds.length - 1]?.tie?.candidates ?? null,
+    guesser: g.guesser ?? null,
     rounds: g.rounds,
-    result: g.result ? { ...g.result, words: g.words } : null,
+    result: g.result ? { ...g.result, blankWon: g.result.blankWon === true, words: g.words } : null,
   };
   if (me && uid in g.ballots) view.myVote = g.ballots[uid] ?? null;
   return view;

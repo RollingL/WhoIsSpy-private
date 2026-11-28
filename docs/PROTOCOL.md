@@ -78,11 +78,13 @@
 | `chat` | `text` | 发聊天（发到哪个频道由服务端决定） |
 | `set_avatar` | `emoji`, `color` | 更换自己的头像：两个值分别是 `AVATAR_EMOJIS`、`AVATAR_COLORS` 里的下标，`null` 表示默认（昵称首字 / 自动配色）。随时可用；保存在会话里，重新进入房间后仍然有效；通过视图里每个用户的 `avatar` 字段下发 |
 | `set_mode` | `mode` | 切换玩法模式：`classic` / `blank` / `random`。权限同 `set_option`；当前值在视图的 `mode` 字段。对局视图里 `mode` 是开局时的模式，`variant` 是实际配置（随机模式下结束后才下发），`myWord` 为空字符串表示没有拿到词 |
+| `set_undercover` | `count` | 指定卧底人数：`0`（自动）～`3`。权限同 `set_option`；当前值在视图的 `undercover` 字段，人数不够时开局自动减少 |
 | `set_option` | `key`, `value` | 修改一项游戏设置：`key` 为 `describe` / `discuss` / `vote`，`value` 为秒数，必须是 `GAME_OPTIONS` 里列出的可选值。仅入座玩家、仅大厅或结算阶段；当前生效值在视图的 `settings` 字段里下发 |
 | `confirm_word` | `g`, `seq` | 确认已看词 |
 | `describe` | `g`, `seq`, `text` | 提交描述 |
 | `end_discussion` | `g`, `seq` | 同意结束讨论 |
 | `vote` | `g`, `seq`, `target`（玩家 ID 或 `null` 弃票） | 投票 |
+| `guess` | `g`, `seq`, `text`（最多 20 字） | 白板被投票淘汰后猜平民词。仅 `BLANK_GUESS` 阶段、仅视图里 `guesser` 指向的玩家；结果记在该轮的 `guess` 字段，终局 `result.blankWon` 表示白板是否获胜 |
 
 **防过期操作**：对局内的四种操作必须带上当前对局 ID `g` 和状态序号 `seq`（都来自最近收到的状态）。服务端每次切换阶段或换发言人都会把 `seq` 加一；如果请求带的是旧值——比如你点投票的瞬间投票刚好结束——会被拒绝为 `stale`，不会误作用到下一个阶段。
 

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { composer, expect, phase, say, startGame, test, wordOf } from "./fixtures";
+import { composer, expect, phase, playToVoting, say, startGame, test, wordOf } from "./fixtures";
 
 test("完整对局：进入、准备、看词、描述、讨论、投票、结算、再来一局 @smoke", async ({ join }) => {
   const names = ["小明", "阿强", "莉莉", "大卫"];
@@ -133,7 +133,7 @@ test("对局中主动退出需要二次确认，退出后转为旁观且对局�
   await expect(pages[1]!.getByTestId("result")).toContainText("主动退出");
 });
 
-test("白板模式：在设置里切换玩法，6 人局里有一名白板拿不到词；结算页公开白板身份", async ({ join }) => {
+test("白板模式：在设置里切换玩法，6 人局里有一名白板拿不到词；白板被投出后猜中平民词获胜", async ({ join }) => {
   const names = ["甲", "乙", "丙", "丁", "戊", "己"];
   const pages: Page[] = [];
   for (const n of names) pages.push(await join(n));
@@ -143,9 +143,12 @@ test("白板模式：在设置里切换玩法，6 人局里有一名白板拿不
 
   await a.getByRole("button", { name: "设置" }).click();
   await a.getByRole("radiogroup", { name: "玩法" }).getByRole("radio", { name: "白板" }).click();
-  await expect(a.getByTestId("mode-desc")).toContainText("6 人及以上时加入白板");
+  await expect(a.getByTestId("mode-desc")).toContainText("6 人及以上时加入 1 名白板");
+  // 卧底人数：指定 3 人，但 6 人白板局放不下，开局时自动减到 1 人
+  await a.getByRole("radiogroup", { name: "卧底人数" }).getByRole("radio", { name: "3 人" }).click();
+  await expect(a.getByTestId("undercover-desc")).toContainText("自动减少");
   await a.getByRole("button", { name: "关闭" }).last().click();
-  await expect(b.getByTestId("mode")).toHaveText("白板模式");
+  await expect(b.getByTestId("mode")).toHaveText("白板模式 · 卧底 3 人");
   await expect(b.getByTestId("chat-log")).toContainText("甲 把玩法改成了「白板模式」");
 
   for (const p of pages) await p.getByRole("button", { name: "准备", exact: true }).click();
@@ -159,13 +162,30 @@ test("白板模式：在设置里切换玩法，6 人局里有一名白板拿不
   await expect(blank.getByTestId("word-note")).toContainText("你是白板");
   for (const p of pages) if (p !== blank) await expect(p.getByTestId("word-note")).toHaveCount(0);
 
-  // 白板退出：身份公开；对局继续（卧底还在）
-  await blank.getByRole("button", { name: "设置" }).click();
-  await blank.getByRole("button", { name: "退出本局游戏" }).click();
-  await blank.getByRole("button", { name: "退出", exact: true }).click();
-  const other = pages.find((p) => p !== blank)!;
-  await expect(other.getByTestId("chat-log")).toContainText("身份是【白板】");
-  await expect(phase(other)).not.toContainText("游戏结束");
+  const civilianWord = words.find((w) => words.filter((x) => x === w).length === 4)!;
+
+  // 所有人把白板投出去 → 进入猜词阶段：白板身份公开，只有白板能输入
+  await playToVoting(pages);
+  const others = pages.filter((p) => p !== blank);
+  const blankName = names[pages.indexOf(blank)]!;
+  for (const p of others) {
+    await p.getByTestId(`vote-${blankName}`).click();
+    await p.getByRole("button", { name: `投给 ${blankName}` }).click();
+  }
+  await blank.getByRole("button", { name: "弃票" }).click();
+  await expect(phase(others[0]!)).toContainText("白板猜词");
+  await expect(others[0]!.getByTestId("guess-note")).toContainText(`${blankName} 是白板，正在猜平民的词语`);
+  await expect(composer(others[0]!)).toBeDisabled();
+  await expect(blank.getByTestId("guess-note")).toContainText("你被投出了");
+  await expect(blank.getByTestId("chat-log")).not.toContainText(civilianWord);
+
+  // 白板猜中平民词：独自获胜
+  await blank.getByLabel("猜词", { exact: true }).fill(civilianWord);
+  await blank.getByLabel("猜词", { exact: true }).press("Enter");
+  for (const p of [blank, others[0]!]) await expect(p.getByTestId("winner")).toHaveText("白板获胜");
+  await expect(blank.getByTestId("my-result")).toContainText("你赢了");
+  await expect(others[0]!.getByTestId("my-result")).toContainText("输了");
+  await expect(others[0]!.getByTestId("result")).toContainText(`猜平民的词语是「${civilianWord}」，猜对了`);
 });
 
 test.describe("平票与超时", () => {

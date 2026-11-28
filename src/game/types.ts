@@ -55,8 +55,10 @@ export interface Game {
   /** 本次投票已提交的选票（未公开） */
   ballots: Record<string, string | null>;
   noElim: number;
+  /** 被投票淘汰、正在猜词的白板（仅 BLANK_GUESS 阶段） */
+  guesser?: string;
   rounds: RoundRecord[];
-  result: { winner: Winner; reason: EndReason; forfeit: boolean } | null;
+  result: { winner: Winner; reason: EndReason; forfeit: boolean; blankWon?: boolean } | null;
 }
 
 export interface RoomState {
@@ -75,6 +77,8 @@ export interface RoomState {
   settings?: Partial<GameSettings>;
   /** 下一局的玩法模式；没设置过则为经典 */
   mode?: GameMode;
+  /** 玩家指定的卧底人数；没有或 0 表示自动 */
+  undercover?: number;
 }
 
 export function newRoomState(): RoomState {

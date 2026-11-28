@@ -14,8 +14,13 @@ describe("主动退出", () => {
   });
 
   it("当前发言人退出：记为跳过并轮到下一位", () => {
-    const room = Room.started(5);
-    room.confirmWords();
+    // 换种子直到第一位发言人不是卧底（卧底退出会直接结束对局）
+    let room = Room.started(5);
+    for (let seed = 1; ; seed++) {
+      room = Room.started(5, seed);
+      room.confirmWords();
+      if (room.game.queue[0] !== room.ids_("undercover")[0]) break;
+    }
     const [first, second] = room.game.queue as [string, string];
     room.act(first, { a: "leave" });
     expect(room.game.queue[0]).toBe(second);

@@ -21,6 +21,7 @@ import {
   type Channel,
   type ChatMessage,
   type ErrorCode,
+  type OptionKey,
   type ServerMessage,
   type SessionInfo,
 } from "../shared/protocol";
@@ -462,6 +463,9 @@ function parseClientMessage(raw: string): { id: string; action: Action } | null 
   else if (a === "ready" && typeof m.on === "boolean") action = { a, on: m.on };
   else if (a === "rename" && str(m.name)) action = { a, name: m.name };
   else if (a === "chat" && str(m.text)) action = { a, text: m.text };
+  else if (a === "set_option" && str(m.key) && Number.isInteger(m.value)) {
+    action = { a, key: m.key as OptionKey, value: m.value as number };
+  }
   else if ((a === "confirm_word" || a === "end_discussion") && inGame) action = { a, g, seq };
   else if (a === "describe" && inGame && str(m.text)) action = { a, g, seq, text: m.text };
   else if (a === "vote" && inGame && (str(m.target) || m.target === null)) action = { a, g, seq, target: m.target };

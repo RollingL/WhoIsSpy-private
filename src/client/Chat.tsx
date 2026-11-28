@@ -64,8 +64,8 @@ export function Chat({ conn, view, chat }: RoomProps) {
   else placeholder = MUTED_HINT[view.phase] ?? "暂时不能发言";
 
   return (
-    <section className="bg-card relative mb-2 flex min-h-32 flex-1 basis-32 flex-col rounded-2xl" aria-label="聊天">
-      <div ref={listRef} onScroll={onScroll} className="scroll-y flex-1 px-3 py-2" role="log" aria-live="polite" data-testid="chat-log">
+    <section className="bg-card relative mb-2 flex min-h-16 flex-1 basis-32 flex-col rounded-2xl" aria-label="聊天">
+      <div ref={listRef} onScroll={onScroll} className="scroll-y min-h-0 flex-1 px-3 py-2" role="log" aria-live="polite" data-testid="chat-log">
         {chat.length === 0 && <p className="text-mute py-6 text-center text-sm">还没有消息</p>}
         {chat.map((m) => (
           <Message key={m.id} m={m} mine={m.uid === view.me} />

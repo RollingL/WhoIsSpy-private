@@ -9,6 +9,8 @@
  * 并按 nextDeadline() 设置下一次定时器。
  */
 import {
+  formatDuration,
+  GAME_OPTIONS,
   LIMITS,
   normalizeName,
   normalizeText,
@@ -16,6 +18,8 @@ import {
   type Channel,
   type EndReason,
   type ErrorCode,
+  type GameSettings,
+  type OptionKey,
   type OutReason,
   type Phase,
   type Role,
@@ -108,6 +112,21 @@ export class Engine {
     return ch === "public" || !this.isAlive(uid);
   }
 
+  /** 某个可调阶段的时长（毫秒）：玩家设置过就用设置值，否则用默认值 */
+  private duration(key: OptionKey): number {
+    const custom = this.s.settings?.[key];
+    return custom ? custom * 1000 : this.deps.timings[key];
+  }
+
+  /** 当前生效的游戏设置（秒） */
+  settings(): GameSettings {
+    return {
+      describe: Math.round(this.duration("describe") / 1000),
+      discuss: Math.round(this.duration("discuss") / 1000),
+      vote: Math.round(this.duration("vote") / 1000),
+    };
+  }
+
   /** 下一个需要定时器唤醒的时间点 */
   nextDeadline(): number | null {
     const { s } = this;
@@ -177,6 +196,8 @@ export class Engine {
         return this.playAgain(user);
       case "chat":
         return this.sendChat(user, action.text);
+      case "set_option":
+        return this.setOption(user, action.key, action.value);
       case "confirm_word":
         return this.confirm(user, "WORD_REVEAL");
       case "end_discussion":
@@ -227,6 +248,20 @@ export class Engine {
     if (this.s.phase !== "GAME_RESULT") return fail("stale");
     if (!user.seat) return fail("not_allowed");
     this.toLobby();
+    return OK;
+  }
+
+  /**
+   * 修改游戏设置。没有房主，所以规则是：只有入座玩家能改，且只能在大厅或结算阶段改
+   *（倒计时与对局中不能改，避免开局瞬间或对局中途被人改动）。每次修改都发系统消息，所有人可见。
+   */
+  private setOption(user: User, key: OptionKey, value: number): Result {
+    const option = Object.hasOwn(GAME_OPTIONS, key) ? GAME_OPTIONS[key] : undefined;
+    if (!option || !option.choices.includes(value)) return fail("bad_request");
+    if (!user.seat || (this.s.phase !== "LOBBY" && this.s.phase !== "GAME_RESULT")) return fail("not_allowed");
+    if (this.settings()[key] === value) return OK;
+    this.s.settings = { ...this.s.settings, [key]: value };
+    this.system(`${user.name} 把${option.label}改成了 ${formatDuration(value)}`);
     return OK;
   }
 
@@ -459,7 +494,7 @@ export class Engine {
     const rotated = [...g.order.slice(start), ...g.order.slice(0, start)];
     g.queue = rotated.filter((id) => this.isAlive(id));
     this.system(`第 ${g.round} 轮描述开始`);
-    this.setPhase("DESCRIBING", this.deps.timings.describe, now);
+    this.setPhase("DESCRIBING", this.duration("describe"), now);
   }
 
   private recordDesc(pid: string, text: string | null): void {
@@ -475,18 +510,18 @@ export class Engine {
     const g = this.s.game!;
     const tie = this.s.phase === "TIE_DESCRIBING";
     g.queue = g.queue.slice(1).filter((id) => this.isAlive(id));
-    if (g.queue.length) this.setPhase(this.s.phase, this.deps.timings.describe, now);
+    if (g.queue.length) this.setPhase(this.s.phase, this.duration("describe"), now);
     else if (tie) this.beginVoting("TIE_VOTING", now);
     else {
       this.system("描述结束，进入自由讨论");
-      this.setPhase("DISCUSSING", this.deps.timings.discuss, now);
+      this.setPhase("DISCUSSING", this.duration("discuss"), now);
     }
   }
 
   private beginVoting(phase: "VOTING" | "TIE_VOTING", now: number): void {
     const g = this.s.game!;
     g.ballots = {};
-    this.setPhase(phase, this.deps.timings.vote, now);
+    this.setPhase(phase, this.duration("vote"), now);
     this.system(phase === "VOTING" ? "讨论结束，开始投票" : "平票玩家补充描述结束，请在平票玩家中重新投票");
     // 没有合法投票对象的玩家自动弃票
     for (const p of this.alive()) if (this.legalTargets(p.id).length === 0) g.ballots[p.id] = null;
@@ -525,7 +560,7 @@ export class Engine {
       rec.tie = { candidates: top, votes: null };
       g.queue = [...top];
       this.system(`出现平票：${top.map((id) => this.player(id)!.name).join("、")}。请平票玩家依次补充描述`);
-      this.setPhase("TIE_DESCRIBING", this.deps.timings.describe, now);
+      this.setPhase("TIE_DESCRIBING", this.duration("describe"), now);
       return;
     }
 

@@ -14,6 +14,7 @@ export function viewFor(engine: Engine, uid: string): RoomView {
     endsAt: s.endsAt,
     kickAt: s.kickAt,
     me: uid,
+    settings: engine.settings(),
     users: Object.values(s.users).map(({ id, name, seat, ready, online }) => ({ id, name, seat, ready, online })),
     chat: engine.chatChannel(uid),
     game: s.game ? gameView(s.game, uid) : null,

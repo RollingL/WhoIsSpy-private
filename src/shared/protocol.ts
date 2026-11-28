@@ -35,6 +35,26 @@ export const LIMITS = {
   chatHistory: 100,
 } as const;
 
+// ---------- 可调的游戏设置 ----------
+
+export type OptionKey = "describe" | "discuss" | "vote";
+
+/** 大厅里可以调整的参数及其可选值（单位：秒）。增减选项只需要改这里。 */
+export const GAME_OPTIONS: Readonly<Record<OptionKey, { label: string; choices: readonly number[] }>> = {
+  describe: { label: "描述时间", choices: [30, 45, 60, 90, 120] },
+  discuss: { label: "讨论时间", choices: [60, 120, 180, 300] },
+  vote: { label: "投票时间", choices: [15, 30, 45, 60] },
+};
+export const OPTION_KEYS = Object.keys(GAME_OPTIONS) as OptionKey[];
+
+/** 当前生效的设置（单位：秒） */
+export type GameSettings = Record<OptionKey, number>;
+
+/** 把秒数写成好读的时长：90 秒、3 分钟 */
+export function formatDuration(seconds: number): string {
+  return seconds >= 120 && seconds % 60 === 0 ? `${seconds / 60} 分钟` : `${seconds} 秒`;
+}
+
 // ---------- 视图（服务端按用户裁剪后下发） ----------
 
 export interface UserView {
@@ -117,6 +137,8 @@ export interface RoomView {
   kickAt: number | null;
   me: string;
   users: UserView[];
+  /** 当前生效的游戏设置 */
+  settings: GameSettings;
   /** 我当前可以发言的频道；null 表示禁言 */
   chat: Channel | null;
   game: GameView | null;
@@ -141,6 +163,8 @@ export type Action =
   | { a: "rename"; name: string }
   | { a: "play_again" }
   | { a: "chat"; text: string }
+  /** 修改一项游戏设置（仅入座玩家、仅大厅或结算阶段） */
+  | { a: "set_option"; key: OptionKey; value: number }
   // 以下为对局内操作，必须携带 g（对局 ID）与 seq（状态序号）
   | { a: "confirm_word"; g: string; seq: number }
   | { a: "describe"; g: string; seq: number; text: string }

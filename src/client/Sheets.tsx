@@ -1,6 +1,6 @@
-/** 设置面板：改名、主题、规则、添加到主屏幕说明、版本信息 */
+/** 设置面板：改名、主题、游戏设置、规则、添加到主屏幕说明、版本信息 */
 import { useState, type FormEvent } from "react";
-import { LIMITS } from "../shared/protocol";
+import { formatDuration, GAME_OPTIONS, LIMITS, OPTION_KEYS, type GameSettings, type OptionKey } from "../shared/protocol";
 import { errorText } from "./lib/api";
 import { saveNickname, setThemePref, useThemePref, type ThemePref } from "./lib/hooks";
 import type { RoomProps } from "./Room";
@@ -26,7 +26,7 @@ export function SettingsSheet({
   if (page === "rules") {
     return (
       <Sheet title="游戏规则" onClose={onClose}>
-        <Rules />
+        <Rules settings={view.settings} />
       </Sheet>
     );
   }
@@ -83,6 +83,7 @@ export function SettingsSheet({
             </div>
           </div>
         </Card>
+        <GameOptions conn={conn} view={view} toast={toast} />
         <Card>
           <Row label="游戏规则" onClick={() => setPage("rules")} />
           <Row label="添加到主屏幕" onClick={() => setPage("install")} />
@@ -95,6 +96,60 @@ export function SettingsSheet({
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** 游戏设置：所有人共用一份，入座玩家在大厅里可以修改 */
+function GameOptions({ conn, view, toast }: Pick<RoomProps, "conn" | "view" | "toast">) {
+  const [busy, setBusy] = useState(false);
+  const me = view.users.find((u) => u.id === view.me)!;
+  const open = view.phase === "LOBBY" || view.phase === "GAME_RESULT";
+  const canEdit = open && me.seat;
+  let hint: string;
+  if (canEdit) hint = "所有人共用，改动会通知大家";
+  else if (view.phase === "COUNTDOWN") hint = "即将开始，暂时不能修改";
+  else if (!open) hint = "对局中不能修改";
+  else hint = "加入游戏（入座）后才能修改";
+
+  const set = async (key: OptionKey, value: number) => {
+    setBusy(true);
+    const res = await conn.act({ a: "set_option", key, value });
+    setBusy(false);
+    if (!res.ok) toast(errorText(res.err));
+  };
+
+  return (
+    <Card className="px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-[15px]">游戏设置</h3>
+        <span className="text-mute text-right text-xs" data-testid="options-hint">
+          {hint}
+        </span>
+      </div>
+      {OPTION_KEYS.map((key) => (
+        <div key={key} className="mt-3">
+          <p className="text-mute mb-1.5 text-xs">{GAME_OPTIONS[key].label}</p>
+          <div className="bg-fill flex rounded-lg p-0.5" role="radiogroup" aria-label={GAME_OPTIONS[key].label}>
+            {GAME_OPTIONS[key].choices.map((value) => {
+              const on = view.settings[key] === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={!canEdit || busy}
+                  onClick={() => void set(key, value)}
+                  className={`min-h-9 flex-1 rounded-md px-1 text-[13px] font-medium ${on ? "bg-raised shadow-sm" : "text-mute"} ${canEdit ? "" : "opacity-60"}`}
+                >
+                  {formatDuration(value)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </Card>
   );
 }
 
@@ -130,7 +185,7 @@ function Rename({ current, onSubmit }: { current: string; onSubmit: (name: strin
   );
 }
 
-function Rules() {
+function Rules({ settings }: { settings: GameSettings }) {
   const sections: [string, string[]][] = [
     [
       "基本玩法",
@@ -143,9 +198,9 @@ function Rules() {
     [
       "一轮的流程",
       [
-        "轮流描述：按顺序每人用一句话（最多 100 字）描述自己的词，限时 60 秒，超时跳过。别说得太直白，也别让同伴认不出你。",
-        "自由讨论：存活玩家文字聊天 3 分钟，所有人点「结束讨论」可提前投票。",
-        "投票：每人投一票选出心中的卧底，限时 30 秒，可以弃票，不能投自己。得票最多的人被淘汰并公开身份。",
+        `轮流描述：按顺序每人用一句话（最多 100 字）描述自己的词，限时 ${formatDuration(settings.describe)}，超时跳过。别说得太直白，也别让同伴认不出你。`,
+        `自由讨论：存活玩家文字聊天 ${formatDuration(settings.discuss)}，所有人点「结束讨论」可提前投票。`,
+        `投票：每人投一票选出心中的卧底，限时 ${formatDuration(settings.vote)}，可以弃票，不能投自己。得票最多的人被淘汰并公开身份。`,
       ],
     ],
     [
@@ -168,6 +223,7 @@ function Rules() {
       [
         "没有房主：所有入座玩家都点「准备」后，5 秒倒计时自动开始。其他人都准备好后，迟迟不准备的玩家会在 60 秒后转为旁观。",
         "游戏开始后进来的人只能旁观。旁观者和被淘汰的玩家在单独的旁观频道聊天，存活玩家看不到。",
+        "描述、讨论、投票的时间可以在「设置」里调整：入座玩家在大厅里都能改，改动对所有人生效。",
         "掉线后有 2 分钟时间重新连接，期间计时不会暂停。中途主动退出视为放弃，不能再加入本局。",
       ],
     ],

@@ -1,4 +1,4 @@
-import { composer, expect, playToVoting, startGame, test } from "./fixtures";
+import { composer, expect, newPage, phase, playToVoting, startGame, test } from "./fixtures";
 
 /** 常见 iPhone 逻辑分辨率（竖屏） */
 const SCREENS = [
@@ -44,6 +44,85 @@ test("各种屏幕尺寸下布局完整：无横向溢出，输入框与主要�
   await page.setViewportSize({ width: 390, height: 844 - 336 });
   const box = (await composer(page).boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(844 - 336);
+});
+
+/** 键盘弹出后剩下的可见高度：从宽裕到极端（小屏手机 + 带候选栏的中文输入法 + 浏览器工具栏） */
+const KEYBOARD_HEIGHTS = [508, 420, 360, 300, 250];
+
+test("键盘把页面压矮时（Android 等），各阶段输入框始终完整可见", async ({ join }) => {
+  const names = ["一号玩家名字很长很长啊", "乙", "丙", "丁", "戊", "己", "庚", "辛"];
+  const pages: Awaited<ReturnType<typeof join>>[] = [];
+  for (const n of names) pages.push(await join(n));
+  for (const p of pages) await p.getByRole("button", { name: "加入游戏" }).click();
+  const page = pages[0]!;
+
+  const check = async (label: string) => {
+    for (const width of [390, 320]) {
+      for (const height of KEYBOARD_HEIGHTS) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(80);
+        const box = (await composer(page).boundingBox())!;
+        expect(box.y + box.height, `${label} @ ${width}×${height} 输入框被挡住`).toBeLessThanOrEqual(height);
+        expect(box.y, `${label} @ ${width}×${height} 输入框位置`).toBeGreaterThan(0);
+        // 聊天记录至少还露出一点，能看到自己刚发的内容
+        if (height >= 300) expect((await page.getByTestId("chat-log").boundingBox())!.height).toBeGreaterThan(40);
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+
+  await check("大厅（8 人）");
+  for (const p of pages) await p.getByRole("button", { name: "准备", exact: true }).click();
+  await expect(phase(page)).toContainText("查看词语");
+  await check("看词");
+  for (const p of pages) await p.getByRole("button", { name: "已查看", exact: true }).click();
+  await expect(phase(page)).toContainText("轮流描述");
+  await check("描述");
+});
+
+test("键盘盖在页面上时（iPhone），界面收缩到可见区域，输入框贴在键盘上方", async ({ join }) => {
+  const page = await join("打字的人");
+  // Chromium 没有真正的虚拟键盘：换成可控的 visualViewport，模拟 iOS「窗口高度不变、可见高度变小」
+  await page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: window.innerHeight, width: window.innerWidth, offsetTop: 0 });
+    Object.defineProperty(window, "visualViewport", { get: () => vv });
+    (window as unknown as { setKeyboard: (h: number) => void }).setKeyboard = (h) => {
+      vv.height = window.innerHeight - h;
+      vv.dispatchEvent(new Event("resize"));
+    };
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "加入游戏" }).click();
+  const setKeyboard = (h: number) => page.evaluate((v) => (window as unknown as { setKeyboard: (h: number) => void }).setKeyboard(v), h);
+
+  for (const keyboard of [336, 420, 520]) {
+    await setKeyboard(keyboard);
+    const visible = 844 - keyboard;
+    await expect(page.locator("html")).toHaveClass(/kbd/);
+    const box = (await composer(page).boundingBox())!;
+    expect(box.y + box.height, `键盘高 ${keyboard} 时输入框被挡住`).toBeLessThanOrEqual(visible);
+    await expect(page.getByLabel("玩家列表")).toBeHidden();
+  }
+  await setKeyboard(0);
+  await expect(page.locator("html")).not.toHaveClass(/kbd/);
+  await expect(page.getByLabel("玩家列表")).toBeVisible();
+});
+
+test("昵称页在键盘弹出后输入框与按钮仍然可见", async ({ browser, server, errors, contextOptions }) => {
+  const page = await newPage(browser, contextOptions, server, errors);
+  const input = page.getByLabel("昵称");
+  await input.focus();
+  for (const height of KEYBOARD_HEIGHTS) {
+    await page.setViewportSize({ width: 320, height });
+    await page.waitForTimeout(80);
+    const box = (await input.boundingBox())!;
+    expect(box.y, `高度 ${height} 输入框顶部`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `高度 ${height} 输入框底部`).toBeLessThanOrEqual(height);
+  }
+  await page.setViewportSize({ width: 320, height: 300 });
+  const btn = (await page.getByRole("button", { name: "进入游戏" }).boundingBox())!;
+  expect(btn.y + btn.height).toBeLessThanOrEqual(300);
+  await page.context().close();
 });
 
 test("结算页在小屏上可滚动且底部按钮固定可见", async ({ join }) => {

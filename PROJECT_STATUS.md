@@ -7,7 +7,7 @@
 | 项目 | 状态 |
 |---|---|
 | 功能开发 | ✅ 全部完成 |
-| 自动化测试 | ✅ 150 项全部通过（单元 101、集成 25、端到端 24） |
+| 自动化测试 | ✅ 151 项全部通过（单元 101、集成 25、端到端 25） |
 | 最终代码审查 | ✅ 完成，确认的问题已修复（见 [docs/REVIEW_AND_TEST_REPORT.md](docs/REVIEW_AND_TEST_REPORT.md)） |
 | **生产环境部署** | ✅ 2026-11-28 已部署：<https://whoisspy.arislin.workers.dev>（Cloudflare 从 GitHub `main` 分支自动构建部署，构建日志显示成功；**线上地址尚未经过真人试玩验证**） |
 | **iPhone 实机验收** | ❌ **尚未进行**（需要真机，见 [docs/IPHONE_CHECKLIST.md](docs/IPHONE_CHECKLIST.md)） |

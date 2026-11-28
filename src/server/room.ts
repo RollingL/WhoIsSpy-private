@@ -496,6 +496,7 @@ function parseClientMessage(raw: string): { id: string; action: Action } | null 
   }
   else if ((a === "confirm_word" || a === "end_discussion") && inGame) action = { a, g, seq };
   else if (a === "describe" && inGame && str(m.text)) action = { a, g, seq, text: m.text };
+  else if (a === "guess" && inGame && str(m.text)) action = { a, g, seq, text: m.text };
   else if (a === "vote" && inGame && (str(m.target) || m.target === null)) action = { a, g, seq, target: m.target };
   return action ? { id, action } : null;
 }

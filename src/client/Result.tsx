@@ -11,10 +11,10 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
   const me = view.users.find((u) => u.id === view.me);
   const mine = game.players.find((p) => p.id === view.me);
   const outOrder = game.players.filter((p) => p.out).sort((a, b) => a.out!.round - b.out!.round);
-  const tone = result.winner === "undercover" ? "text-accent" : result.winner === "civilian" ? "text-good" : "text-ink";
-  // 白板与卧底同属卧底阵营
-  const iWon = mine?.role !== undefined && (mine.role === "civilian" ? "civilian" : "undercover") === result.winner;
-  const hasBlank = game.players.some((p) => p.role === "blank");
+  const tone = result.winner === "undercover" || result.winner === "blank" ? "text-accent" : result.winner === "civilian" ? "text-good" : "text-ink";
+  const decided = result.winner === "civilian" || result.winner === "undercover" || result.winner === "blank";
+  // 白板是独立的一方：活到终局或猜中平民词才算赢
+  const iWon = mine?.role === "blank" ? result.blankWon : mine?.role !== undefined && mine.role === result.winner;
 
   const playAgain = async () => {
     // 结算阶段由任意一位参赛者点击即可回到大厅；已经回到大厅时直接关闭
@@ -34,14 +34,21 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
             <h2 className={`mt-1 text-[34px] font-bold tracking-tight ${tone}`} data-testid="winner">
               {WINNER_LABEL[result.winner]}
             </h2>
-            <p className="text-mute mt-1 text-sm">{endReasonText(result.reason, result.forfeit, hasBlank, game.rounds.length)}</p>
+            <p className="text-mute mt-1 text-sm">{endReasonText(result.reason, result.forfeit, game.rounds.length)}</p>
+            {result.blankWon && result.winner !== "blank" && (
+              <p className="text-accent mt-1 text-sm font-medium" data-testid="blank-won">
+                白板活到了最后，也算获胜
+              </p>
+            )}
             {game.mode === "random" && game.variant && (
               <p className="text-mute mt-1 text-xs" data-testid="variant">
                 随机模式 · 本局配置：{VARIANT_LABEL[game.variant]}
               </p>
             )}
-            {mine && (result.winner === "civilian" || result.winner === "undercover") && (
-              <p className="mt-2 text-sm font-medium">{iWon ? "🎉 你所在的阵营赢了" : "你所在的阵营输了"}</p>
+            {mine && decided && (
+              <p className="mt-2 text-sm font-medium" data-testid="my-result">
+                {mine.role === "blank" ? (iWon ? "🎉 你赢了" : "你输了") : iWon ? "🎉 你所在的阵营赢了" : "你所在的阵营输了"}
+              </p>
             )}
           </header>
 
@@ -107,6 +114,12 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
                   </li>
                 ))}
               </ul>
+              {r.guess && (
+                <p className="text-mute mt-2 text-xs">
+                  白板 {playerName(game, r.guess.pid)}
+                  {r.guess.text === null ? " 没有猜词" : ` 猜平民的词语是「${r.guess.text}」，${r.guess.correct ? "猜对了" : "猜错了"}`}
+                </p>
+              )}
               {r.votes && (
                 <div className="border-line mt-2 border-t pt-2">
                   <VoteList game={game} votes={r.votes} />

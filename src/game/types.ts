@@ -55,8 +55,10 @@ export interface Game {
   /** 本次投票已提交的选票（未公开） */
   ballots: Record<string, string | null>;
   noElim: number;
+  /** 被投票淘汰、正在猜词的白板（仅 BLANK_GUESS 阶段） */
+  guesser?: string;
   rounds: RoundRecord[];
-  result: { winner: Winner; reason: EndReason; forfeit: boolean } | null;
+  result: { winner: Winner; reason: EndReason; forfeit: boolean; blankWon?: boolean } | null;
 }
 
 export interface RoomState {

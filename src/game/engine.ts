@@ -60,7 +60,10 @@ const OK: Result = { ok: true };
 const fail = (err: ErrorCode): Result => ({ ok: false, err });
 
 const ROLE_NAME: Record<Role, string> = { civilian: "平民", undercover: "卧底", blank: "白板" };
-const GAME_ACTIONS = new Set(["confirm_word", "describe", "end_discussion", "vote"]);
+const GAME_ACTIONS = new Set(["confirm_word", "describe", "end_discussion", "vote", "guess"]);
+
+/** 猜词比较：忽略大小写与空白 */
+const wordKey = (text: string): string => text.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 
 export class Engine {
   /** 本次调用产生的聊天消息 */
@@ -222,6 +225,8 @@ export class Engine {
         return this.describe(user, action.text, now);
       case "vote":
         return this.vote(user, action.target);
+      case "guess":
+        return this.guess(user, action.text, now);
       default:
         return fail("bad_request");
     }
@@ -355,6 +360,15 @@ export class Engine {
     return OK;
   }
 
+  private guess(user: User, raw: string, now: number): Result {
+    if (this.s.phase !== "BLANK_GUESS") return fail("stale");
+    if (this.s.game!.guesser !== user.id) return fail("not_allowed");
+    const text = normalizeText(raw, LIMITS.guessMax);
+    if (!text) return fail("text_invalid");
+    this.resolveGuess(text, now);
+    return OK;
+  }
+
   // ================= 定时器 =================
 
   /** 定时器触发：处理所有已到期的事项 */
@@ -408,6 +422,9 @@ export class Engine {
       case "VOTING":
       case "TIE_VOTING":
         this.tally(now);
+        break;
+      case "BLANK_GUESS":
+        this.resolveGuess(null, now);
         break;
       case "ROUND_RESULT":
         this.beginRound(now);
@@ -626,11 +643,19 @@ export class Engine {
 
     if (top.length === 1) {
       const out = this.player(top[0]!)!;
-      out.alive = false;
-      out.out = { round: g.round, reason: "voted" };
       rec.eliminated = out.id;
       rec.outcome = "eliminated";
       g.noElim = 0;
+      if (out.role === "blank") {
+        // 白板被投出：先给一次猜平民词的机会。猜词结束前仍算「在场」，
+        // 这样看不到旁观频道（那里已出局的平民可能说出词语），其他人也都暂时禁言
+        g.guesser = out.id;
+        this.system(`${out.name} 被投票淘汰，身份是【白板】。白板有一次机会猜平民的词语，猜中直接获胜`);
+        this.setPhase("BLANK_GUESS", this.deps.timings.guess, now);
+        return;
+      }
+      out.alive = false;
+      out.out = { round: g.round, reason: "voted" };
       this.system(`${out.name} 被投票淘汰，身份是【${ROLE_NAME[out.role]}】`);
     } else {
       rec.outcome = top.length > 1 ? "tie" : "abstain";
@@ -643,28 +668,56 @@ export class Engine {
     else this.setPhase("ROUND_RESULT", this.deps.timings.roundResult, now);
   }
 
+  /** 白板猜词结束（猜了 / 超时 / 离开）。text 为 null 表示没有猜 */
+  private resolveGuess(text: string | null, now: number): void {
+    const g = this.s.game!;
+    const p = this.player(g.guesser!)!;
+    delete g.guesser;
+    p.alive = false;
+    p.out = { round: g.round, reason: "voted" };
+    const correct = text !== null && g.words.civilian !== "" && wordKey(text) === wordKey(g.words.civilian);
+    this.round.guess = { pid: p.id, text, correct };
+    if (correct) {
+      this.system(`${p.name} 猜平民的词语是「${text}」，猜对了！`);
+      return this.endGame("blank", "blank_guess", false, now);
+    }
+    this.system(text === null ? `${p.name} 没有猜词` : `${p.name} 猜平民的词语是「${text}」，猜错了`);
+    const win = this.checkWin(true);
+    if (win) this.endGame(win.winner, win.reason, false, now);
+    else this.setPhase("ROUND_RESULT", this.deps.timings.roundResult, now);
+  }
+
   /**
-   * 胜负判定（全项目唯一入口）。
+   * 胜负判定（全项目唯一入口）。白板是独立的第三方，不计入任何一方的人数。
    * @param afterVote 是否在一轮投票结算之后；轮数上限与连续无淘汰只在此时检查
    */
   private checkWin(afterVote: boolean): { winner: Winner; reason: EndReason } | null {
     const g = this.s.game!;
     const alive = this.alive();
-    // 卧底阵营 = 卧底 + 白板
-    const undercover = alive.filter((p) => p.role !== "civilian").length;
-    const civilian = alive.length - undercover;
+    const undercover = alive.filter((p) => p.role === "undercover").length;
+    const civilian = alive.filter((p) => p.role === "civilian").length;
     if (alive.length === 0) return { winner: "aborted", reason: "no_players" };
     if (undercover === 0) return { winner: "civilian", reason: "undercover_out" };
     const civiliansDown = g.players.length === 3 ? undercover >= civilian : civilian <= 2;
     if (civiliansDown) return { winner: "undercover", reason: "civilians_down" };
-    if (afterVote && g.round >= maxVoteRounds(g.players.length)) return { winner: "undercover", reason: "round_limit" };
+    if (afterVote && g.round >= maxVoteRounds(g.players.length, g.variant)) return { winner: "undercover", reason: "round_limit" };
     if (afterVote && g.noElim >= RULES.maxNoElimination) return { winner: "draw", reason: "no_elimination" };
     return null;
   }
 
   private endGame(winner: Winner, reason: EndReason, forfeit: boolean, now: number): void {
     const g = this.s.game!;
-    g.result = { winner, reason, forfeit };
+    // 还在猜词的白板已经被投出，不算活到最后
+    if (g.guesser) {
+      const p = this.player(g.guesser)!;
+      p.alive = false;
+      p.out = { round: g.round, reason: "voted" };
+      delete g.guesser;
+    }
+    // 白板获胜：猜中平民词，或在分出胜负时仍然在场
+    const blankAlive = this.alive().some((p) => p.role === "blank");
+    const blankWon = winner === "blank" || ((winner === "civilian" || winner === "undercover") && blankAlive);
+    g.result = { winner, reason, forfeit, ...(blankWon ? { blankWon } : {}) };
     g.endedAt = now;
     g.queue = [];
     g.confirms = [];
@@ -673,10 +726,11 @@ export class Engine {
     const text: Record<Winner, string> = {
       civilian: "游戏结束，平民获胜！",
       undercover: "游戏结束，卧底获胜！",
+      blank: "游戏结束，白板获胜！",
       draw: "游戏结束，平局",
       aborted: "所有玩家都已离开，本局终止",
     };
-    this.system(text[winner]);
+    this.system(text[winner] + (blankWon && winner !== "blank" ? "白板活到了最后，也算获胜" : ""));
     this.s.phase = "GAME_RESULT";
     this.s.endsAt = now + this.deps.timings.gameResult;
   }
@@ -687,6 +741,9 @@ export class Engine {
    * 可以立即重新检查胜负，不会打断其他转换。
    */
   private removeFromGame(uids: string[], reason: OutReason, now: number): void {
+    // 正在猜词的白板离开：视为放弃猜词（已是被投票淘汰）
+    const guesser = this.active ? this.s.game!.guesser : undefined;
+    if (guesser && uids.includes(guesser)) this.resolveGuess(null, now);
     const leaving = uids.filter((id) => this.isAlive(id));
     if (!leaving.length) return;
     const g = this.s.game!;

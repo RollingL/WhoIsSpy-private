@@ -22,7 +22,7 @@ export function seeded(seed: number): () => number {
   };
 }
 
-type GameAction = "confirm_word" | "describe" | "end_discussion" | "vote";
+type GameAction = "confirm_word" | "describe" | "end_discussion" | "vote" | "guess";
 
 /** 测试用房间：包装引擎，提供假时钟与便捷操作 */
 export class Room {

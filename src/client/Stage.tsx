@@ -157,6 +157,15 @@ function InGame(props: InGameProps) {
     case "TIE_VOTING":
       body = <VotePanel {...props} canVote={iAmAlive} />;
       break;
+    case "BLANK_GUESS":
+      body = (
+        <p className="py-1 text-center text-[15px] font-semibold" data-testid="guess-note">
+          {game.guesser === view.me
+            ? "你被投出了！在下方输入你猜的平民词语，猜中直接获胜（只有一次机会）"
+            : `${playerName(game, game.guesser)} 是白板，正在猜平民的词语…`}
+        </p>
+      );
+      break;
     case "ROUND_RESULT":
       body = <RoundResult game={game} />;
       break;
@@ -191,7 +200,7 @@ function WordCard({ word, mode, open, out }: { word: string; mode: GameMode; ope
     ? ""
     : mode === "random"
       ? "你没拿到词：可能你是白板，也可能这局平民都没有词。听别人怎么说，别露馅"
-      : "你是白板，和卧底一伙。听别人怎么描述，装作自己也有词";
+      : "你是白板，自成一派：活到最后就算赢；被投出时可以猜平民的词，猜中直接获胜";
   return (
     <>
     <button
@@ -292,6 +301,11 @@ function RoundResult({ game }: { game: GameView }) {
           "全员弃票，本轮无人淘汰"
         )}
       </p>
+      {rec.guess && (
+        <p className="text-mute text-center text-xs" data-testid="guess-result">
+          {rec.guess.text === null ? "白板没有猜词" : `白板猜平民的词语是「${rec.guess.text}」，猜错了`}
+        </p>
+      )}
       <VoteList game={game} votes={votes} />
     </div>
   );

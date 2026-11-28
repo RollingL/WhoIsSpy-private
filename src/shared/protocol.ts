@@ -12,13 +12,18 @@ export type Phase =
   | "VOTING"
   | "TIE_DESCRIBING"
   | "TIE_VOTING"
+  /** 白板被投票淘汰后猜平民词 */
+  | "BLANK_GUESS"
   | "ROUND_RESULT"
   | "GAME_RESULT";
 
-/** 白板：没有词语，与卧底同属卧底阵营 */
+/** 白板：没有词语，独立的第三方，不属于平民也不属于卧底（每局最多 1 名） */
 export type Role = "civilian" | "undercover" | "blank";
-/** 获胜方按阵营算：卧底阵营（undercover）包含卧底与白板 */
-export type Winner = "civilian" | "undercover" | "draw" | "aborted";
+/**
+ * 获胜方。blank 表示白板被投出后猜中平民词、独自获胜；
+ * 白板活到终局时与获胜的一方一同获胜，记在 result.blankWon 里。
+ */
+export type Winner = "civilian" | "undercover" | "blank" | "draw" | "aborted";
 /** 玩法模式（大厅里选择） */
 export type GameMode = "classic" | "blank" | "random";
 /** 一局实际采用的身份配置：经典 / 带白板 / 平民无词（只有卧底有词） */
@@ -28,6 +33,7 @@ export type EndReason =
   | "undercover_out" // 卧底全部出局
   | "civilians_down" // 平民人数不足
   | "round_limit" // 投票轮数用尽，卧底仍存活
+  | "blank_guess" // 白板被投出后猜中了平民词
   | "no_elimination" // 连续多轮无人淘汰
   | "no_players"; // 所有玩家失去参赛资格
 export type Channel = "public" | "spectator";
@@ -39,6 +45,8 @@ export const LIMITS = {
   nameMax: 12,
   descMax: 100,
   chatMax: 200,
+  /** 白板猜词的最大长度 */
+  guessMax: 20,
   /** 单条 WebSocket 消息的最大长度（字符数） */
   wsMessageMax: 2048,
   chatHistory: 100,
@@ -60,7 +68,7 @@ export const GAME_MODES: Readonly<Record<GameMode, { label: string; desc: string
   classic: { label: "经典", desc: "只有平民和卧底。" },
   blank: {
     label: "白板",
-    desc: "6 人及以上时加入白板（11、12 人局有 2 名）：没有词语，和卧底是一伙的；卧底只有 1 名。不足 6 人时按经典玩法进行。",
+    desc: "6 人及以上时加入 1 名白板：没有词语，自成一派。白板活到最后就算赢；被投出时可以猜平民词，猜中直接获胜。不足 6 人时按经典玩法进行。",
   },
   random: {
     label: "随机",
@@ -160,6 +168,8 @@ export interface RoundView {
   tie: { candidates: string[]; votes: VoteView[] | null } | null;
   eliminated: string | null;
   outcome: "eliminated" | "tie" | "abstain" | null;
+  /** 本轮被投出的是白板时，其猜词结果（text 为 null 表示没猜）。猜完才出现 */
+  guess?: { pid: string; text: string | null; correct: boolean };
 }
 
 export interface GameView {
@@ -187,12 +197,16 @@ export interface GameView {
   myVote?: string | null;
   /** 平票候选人（平票阶段） */
   candidates: string[] | null;
+  /** 正在猜词的白板（仅猜词阶段） */
+  guesser: string | null;
   rounds: RoundView[];
   result: {
     winner: Winner;
     reason: EndReason;
     /** 是否因退出/掉线直接导致结束 */
     forfeit: boolean;
+    /** 白板是否获胜（活到终局，或猜中平民词） */
+    blankWon: boolean;
     words: { civilian: string; undercover: string };
   } | null;
 }
@@ -244,7 +258,9 @@ export type Action =
   | { a: "confirm_word"; g: string; seq: number }
   | { a: "describe"; g: string; seq: number; text: string }
   | { a: "end_discussion"; g: string; seq: number }
-  | { a: "vote"; g: string; seq: number; target: string | null };
+  | { a: "vote"; g: string; seq: number; target: string | null }
+  /** 白板被投票淘汰后猜平民词（仅猜词阶段、仅该白板） */
+  | { a: "guess"; g: string; seq: number; text: string };
 
 /** 客户端 → 服务端：所有操作都带请求 ID，服务端逐条确认 */
 export type ClientMessage = { t: "act"; id: string } & Action;

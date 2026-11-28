@@ -10,6 +10,7 @@ const MUTED_HINT: Partial<Record<Phase, string>> = {
   WORD_REVEAL: "请先查看词语",
   DESCRIBING: "描述阶段，只有当前发言人可以发言",
   TIE_DESCRIBING: "平票补充描述中，只有当前发言人可以发言",
+  BLANK_GUESS: "白板正在猜词，聊天已暂停",
   VOTING: "投票中，聊天已暂停",
   TIE_VOTING: "投票中，聊天已暂停",
   ROUND_RESULT: "正在公布本轮结果",
@@ -23,8 +24,10 @@ export function Chat({ conn, view, chat }: RoomProps) {
 
   const game = view.game?.active ? view.game : null;
   const describing = (view.phase === "DESCRIBING" || view.phase === "TIE_DESCRIBING") && game?.queue[0] === view.me;
-  const max = describing ? LIMITS.descMax : LIMITS.chatMax;
-  const canSend = describing || view.chat !== null;
+  // 被投出的白板在这里输入猜的词
+  const guessing = view.phase === "BLANK_GUESS" && game?.guesser === view.me;
+  const max = guessing ? LIMITS.guessMax : describing ? LIMITS.descMax : LIMITS.chatMax;
+  const canSend = describing || guessing || view.chat !== null;
 
   const toBottom = (smooth = false) => {
     const el = listRef.current;
@@ -58,7 +61,8 @@ export function Chat({ conn, view, chat }: RoomProps) {
   };
 
   let placeholder: string;
-  if (describing) placeholder = "描述你的词语，提交后不能修改";
+  if (guessing) placeholder = "猜平民的词语，只有一次机会";
+  else if (describing) placeholder = "描述你的词语，提交后不能修改";
   else if (view.chat === "spectator") placeholder = "旁观频道（存活玩家看不到）";
   else if (view.chat === "public") placeholder = game ? "参与讨论…" : "说点什么…";
   else placeholder = MUTED_HINT[view.phase] ?? "暂时不能发言";
@@ -82,14 +86,15 @@ export function Chat({ conn, view, chat }: RoomProps) {
         </button>
       )}
       <Composer
-        key={describing ? "describe" : "chat"}
+        key={guessing ? "guess" : describing ? "describe" : "chat"}
         conn={conn}
         max={max}
         placeholder={placeholder}
         disabled={!canSend}
-        highlight={describing}
+        highlight={describing || guessing}
+        label={guessing ? "猜词" : describing ? "描述" : "聊天输入"}
         action={(text) =>
-          describing ? { a: "describe", g: game!.id, seq: game!.seq, text } : { a: "chat", text }
+          guessing ? { a: "guess", g: game!.id, seq: game!.seq, text } : describing ? { a: "describe", g: game!.id, seq: game!.seq, text } : { a: "chat", text }
         }
       />
     </section>
@@ -140,6 +145,7 @@ function Composer({
   placeholder,
   disabled,
   highlight,
+  label,
   action,
 }: {
   conn: RoomProps["conn"];
@@ -147,6 +153,7 @@ function Composer({
   placeholder: string;
   disabled: boolean;
   highlight: boolean;
+  label: string;
   action: (text: string) => Parameters<RoomProps["conn"]["act"]>[0];
 }) {
   const [text, setText] = useState("");
@@ -197,7 +204,7 @@ function Composer({
           disabled={disabled}
           enterKeyHint="send"
           autoComplete="off"
-          aria-label={highlight ? "描述" : "聊天输入"}
+          aria-label={label}
           data-testid="composer"
         />
         {(highlight || length > max * 0.8) && (

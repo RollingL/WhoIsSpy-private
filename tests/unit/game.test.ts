@@ -163,16 +163,31 @@ describe("描述阶段", () => {
     expect(room.game.rounds[0]!.descs).toHaveLength(3);
   });
 
-  it("每轮轮换首位发言人，已淘汰玩家不再描述", () => {
+  it("每轮重新随机发言顺序，已淘汰玩家不再描述", () => {
     const room = Room.started(6);
-    const order = [...room.game.order];
-    const civ = room.ids_("civilian").find((id) => id !== order[1])!;
+    room.confirmWords();
+    const first = [...room.game.queue];
+    expect([...first].sort()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
+    const civ = room.ids_("civilian")[0]!;
     room.eliminate(civ);
     room.fire();
     expect(room.phase).toBe("DESCRIBING");
-    expect(room.game.queue[0]).toBe(order[1]);
+    expect(room.game.queue).toHaveLength(5);
     expect(room.game.queue).not.toContain(civ);
     expect(room.g(civ, "describe", { text: "我还想说" })).toEqual({ ok: false, err: "not_allowed" });
+    // 多试几个种子：第二轮的顺序不是第一轮的简单轮换
+    let reshuffled = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = Room.started(6, seed);
+      r.confirmWords();
+      const q1 = [...r.game.queue];
+      const out = r.ids_("civilian")[0]!;
+      r.eliminate(out);
+      r.fire();
+      const rotated = [...q1.slice(1), q1[0]!].filter((id) => id !== out);
+      if (r.game.queue.join() !== rotated.join()) reshuffled++;
+    }
+    expect(reshuffled).toBeGreaterThan(15);
   });
 
   it("描述会作为独立聊天事件输出", () => {

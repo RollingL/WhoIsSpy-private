@@ -144,8 +144,11 @@ test("白板模式：在设置里切换玩法，6 人局里有一名白板拿不
   await a.getByRole("button", { name: "设置" }).click();
   await a.getByRole("radiogroup", { name: "玩法" }).getByRole("radio", { name: "白板" }).click();
   await expect(a.getByTestId("mode-desc")).toContainText("6 人及以上时加入 1 名白板");
+  // 卧底人数：指定 3 人，但 6 人白板局放不下，开局时自动减到 1 人
+  await a.getByRole("radiogroup", { name: "卧底人数" }).getByRole("radio", { name: "3 人" }).click();
+  await expect(a.getByTestId("undercover-desc")).toContainText("自动减少");
   await a.getByRole("button", { name: "关闭" }).last().click();
-  await expect(b.getByTestId("mode")).toHaveText("白板模式");
+  await expect(b.getByTestId("mode")).toHaveText("白板模式 · 卧底 3 人");
   await expect(b.getByTestId("chat-log")).toContainText("甲 把玩法改成了「白板模式」");
 
   for (const p of pages) await p.getByRole("button", { name: "准备", exact: true }).click();

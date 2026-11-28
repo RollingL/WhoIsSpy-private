@@ -57,7 +57,9 @@ function Lobby({ view, clockOffset, busy, send, onShowResult }: RoomProps & { bu
         {hint}
       </p>
       <p className="text-mute -mt-1.5 text-center text-xs">
-        <span data-testid="mode">{GAME_MODES[view.mode].label}模式</span>
+        <span data-testid="mode">
+          {GAME_MODES[view.mode].label}模式{view.undercover ? ` · 卧底 ${view.undercover} 人` : ""}
+        </span>
         {" · "}
         <span data-testid="options">
           描述 {formatDuration(view.settings.describe)} · 讨论 {formatDuration(view.settings.discuss)} · 投票 {formatDuration(view.settings.vote)}

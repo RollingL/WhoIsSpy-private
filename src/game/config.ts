@@ -1,7 +1,5 @@
 /** 游戏规则集中配置：调整人数、时间、轮数只需要改这个文件。 */
 
-import type { Variant } from "../shared/protocol";
-
 export { MAX_PLAYERS, MIN_PLAYERS } from "../shared/protocol";
 
 /** 各人数下的阵营数量 */
@@ -20,7 +18,7 @@ export const ROLE_TABLE: Readonly<Record<number, { civilian: number; undercover:
 
 /**
  * 带白板时的阵营数量（6 人及以上）。白板是独立的第三方，每局只有 1 名。
- * 6～10 人局 1 名卧底，11～12 人局 2 名卧底。
+ * 6～10 人局 1 名卧底，11～12 人局 2 名卧底。玩家可以在设置里另行指定卧底人数。
  */
 export const BLANK_TABLE: Readonly<Record<number, { civilian: number; undercover: number; blank: number }>> = {
   6: { civilian: 4, undercover: 1, blank: 1 },
@@ -33,12 +31,11 @@ export const BLANK_TABLE: Readonly<Record<number, { civilian: number; undercover
 };
 
 /**
- * 最多进行几轮投票；之后卧底仍有人存活则卧底获胜。
+ * 没有白板的局最多进行几轮投票；之后卧底仍有人存活则卧底获胜。
  * 8 人及以下固定 5 轮；9 人以上人多、要找的人也多，放宽到「人数 − 3」轮（9 人 6 轮 … 12 人 9 轮）。
- * 带白板且只有 1 名卧底的局（6～10 人）固定 5 轮：只需要找 1 个卧底，轮数多了平民太容易赢。
+ * 带白板的局不限轮数。
  */
-export function maxVoteRounds(playerCount: number, variant: Variant = "classic"): number {
-  if (variant === "blank" && playerCount <= 10) return 5;
+export function maxVoteRounds(playerCount: number): number {
   return playerCount <= 8 ? 5 : playerCount - 3;
 }
 
@@ -47,6 +44,8 @@ export const RULES = {
   maxNoElimination: 3,
   /** 记住最近用过的词对数量，避免连续重复 */
   recentPairs: 400,
+  /** 随机模式抽到「平民无词」彩蛋局的概率 */
+  nowordChance: 0.1,
 } as const;
 
 /** 各阶段时长（毫秒） */

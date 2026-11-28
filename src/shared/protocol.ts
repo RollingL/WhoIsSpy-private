@@ -34,6 +34,7 @@ export type EndReason =
   | "civilians_down" // 平民人数不足
   | "round_limit" // 投票轮数用尽，卧底仍存活
   | "blank_guess" // 白板被投出后猜中了平民词
+  | "blank_last" // 卧底全部出局后，白板撑到平民人数不足
   | "no_elimination" // 连续多轮无人淘汰
   | "no_players"; // 所有玩家失去参赛资格
 export type Channel = "public" | "spectator";
@@ -68,13 +69,25 @@ export const GAME_MODES: Readonly<Record<GameMode, { label: string; desc: string
   classic: { label: "经典", desc: "只有平民和卧底。" },
   blank: {
     label: "白板",
-    desc: "6 人及以上时加入 1 名白板：没有词语，自成一派。白板活到最后就算赢；被投出时可以猜平民词，猜中直接获胜。不足 6 人时按经典玩法进行。",
+    desc: "6 人及以上时加入 1 名白板：没有词语，自成一派。平民要把卧底和白板都投出去才算赢，不限轮数；白板活到最后就算赢，被投出时可以猜平民词，猜中直接获胜。不足 6 人时按经典玩法进行。",
   },
   random: {
     label: "随机",
-    desc: "每局随机抽一种配置，而且不公布：经典、带白板（6 人及以上）、或「平民都没有词，只有卧底有词」。",
+    desc: "每局随机抽一种配置，而且不公布：经典或带白板（6 人及以上）；还有约一成的机会碰上彩蛋局「平民都没有词，只有卧底有词」。",
   },
 };
+/** 「卧底人数」设置的可选值：0 表示自动（按人数表） */
+export const UNDERCOVER_CHOICES = [0, 1, 2, 3] as const;
+
+/**
+ * 某个人数下最多能有几名卧底：开局时平民必须比「坏人」多，否则一开始就输了。
+ * 带白板的局按「平民 > 卧底 + 白板」算；经典局 4 人以上还要求至少 3 名平民。
+ */
+export function maxUndercover(playerCount: number, withBlank: boolean): number {
+  if (withBlank) return Math.max(1, Math.ceil((playerCount - 2) / 2) - 1);
+  return Math.max(1, Math.min(playerCount - 3, Math.floor((playerCount - 1) / 2)));
+}
+
 export const MODE_KEYS = Object.keys(GAME_MODES) as GameMode[];
 /** 出现白板所需的最少人数 */
 export const BLANK_MIN_PLAYERS = 6;
@@ -224,6 +237,8 @@ export interface RoomView {
   settings: GameSettings;
   /** 下一局的玩法模式 */
   mode: GameMode;
+  /** 下一局的卧底人数：0 表示自动。人数不够时开局会自动减少 */
+  undercover: number;
   /** 我当前可以发言的频道；null 表示禁言 */
   chat: Channel | null;
   game: GameView | null;
@@ -252,6 +267,8 @@ export type Action =
   | { a: "set_avatar"; emoji: number | null; color: number | null }
   /** 切换玩法模式（权限同 set_option） */
   | { a: "set_mode"; mode: GameMode }
+  /** 设置卧底人数，0 为自动（权限同 set_option） */
+  | { a: "set_undercover"; count: number }
   /** 修改一项游戏设置（仅入座玩家、仅大厅或结算阶段） */
   | { a: "set_option"; key: OptionKey; value: number }
   // 以下为对局内操作，必须携带 g（对局 ID）与 seq（状态序号）

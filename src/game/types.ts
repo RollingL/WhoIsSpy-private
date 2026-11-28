@@ -77,6 +77,8 @@ export interface RoomState {
   settings?: Partial<GameSettings>;
   /** 下一局的玩法模式；没设置过则为经典 */
   mode?: GameMode;
+  /** 玩家指定的卧底人数；没有或 0 表示自动 */
+  undercover?: number;
 }
 
 export function newRoomState(): RoomState {

@@ -8,6 +8,7 @@ import {
   GAME_OPTIONS,
   LIMITS,
   MODE_KEYS,
+  UNDERCOVER_CHOICES,
   OPTION_KEYS,
   type Action,
   type AvatarChoice,
@@ -260,6 +261,32 @@ function GameOptions({ conn, view, toast }: Pick<RoomProps, "conn" | "view" | "t
           {GAME_MODES[view.mode].desc}
         </p>
       </div>
+      <div className="mt-3">
+        <p className="text-mute mb-1.5 text-xs">卧底人数</p>
+        <div className="bg-fill flex rounded-lg p-0.5" role="radiogroup" aria-label="卧底人数">
+          {UNDERCOVER_CHOICES.map((count) => {
+            const on = view.undercover === count;
+            return (
+              <button
+                key={count}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={!canEdit || busy}
+                onClick={() => void send({ a: "set_undercover", count })}
+                className={`min-h-9 flex-1 rounded-md px-1 text-[13px] font-medium ${on ? "bg-raised shadow-sm" : "text-mute"} ${canEdit ? "" : "opacity-60"}`}
+              >
+                {count === 0 ? "自动" : `${count} 人`}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-mute mt-1.5 text-xs leading-relaxed" data-testid="undercover-desc">
+          {view.undercover === 0
+            ? "按参加人数自动安排（见游戏规则）。"
+            : "参加的人太少、放不下这么多卧底时，开局会自动减少。"}
+        </p>
+      </div>
       {OPTION_KEYS.map((key) => (
         <div key={key} className="mt-3">
           <p className="text-mute mb-1.5 text-xs">{GAME_OPTIONS[key].label}</p>
@@ -332,7 +359,7 @@ function Rules({ settings }: { settings: GameSettings }) {
     [
       "一轮的流程",
       [
-        `轮流描述：按顺序每人用一句话（最多 100 字）描述自己的词，限时 ${formatDuration(settings.describe)}，超时跳过。别说得太直白，也别让同伴认不出你。`,
+        `轮流描述：每轮按新的随机顺序，每人用一句话（最多 100 字）描述自己的词，限时 ${formatDuration(settings.describe)}，超时跳过。别说得太直白，也别让同伴认不出你。`,
         `自由讨论：存活玩家文字聊天 ${formatDuration(settings.discuss)}，所有人点「结束讨论」可提前投票。`,
         `投票：每人投一票选出心中的卧底，限时 ${formatDuration(settings.vote)}，可以弃票，不能投自己。得票最多的人被淘汰并公开身份。`,
       ],
@@ -349,17 +376,18 @@ function Rules({ settings }: { settings: GameSettings }) {
       "胜负",
       [
         "平民获胜：所有卧底都被淘汰。",
-        "卧底获胜：3 人局中剩下 1 卧底对 1 平民；4 人以上的局中平民只剩 2 人或更少；或投票轮数用完后仍有卧底存活（8 人及以下最多 5 轮；9 人以上是「人数 − 3」轮）。",
+        "卧底获胜：3 人局中剩下 1 卧底对 1 平民；4 人以上的局中平民只剩 2 人或更少；或投票轮数用完后仍有卧底存活（8 人及以下最多 5 轮；9 人以上是「人数 − 3」轮；带白板的局不限轮数）。",
       ],
     ],
     [
       "白板与随机模式（在「设置」里选）",
       [
         "白板模式：6 人及以上时，有 1 名玩家是「白板」，拿不到词语，要靠听别人的描述蒙混过关。白板自成一派，不帮平民也不帮卧底。",
-        "白板怎么赢：一直没被淘汰、活到游戏结束，就和获胜的一方一起算赢；被投票淘汰时有一次机会猜平民的词语，猜中则白板独自获胜、游戏立刻结束。主动退出或掉线不能猜词。",
-        "平民只需要找出卧底，不用管白板；但把票浪费在白板身上，还可能被白板猜中词语。",
-        "带白板时的人数：6～10 人局是 1 卧底 1 白板，最多 5 轮投票；11～12 人局是 2 卧底 1 白板。其余都是平民。不足 6 人时按经典玩法进行。",
-        "随机模式：每局随机抽一种配置，开局时不公布，结束后才揭晓——可能是经典玩法，可能带白板（6 人及以上），也可能是「平民都没有词，只有卧底有词」。所以没拿到词的人，不确定自己是白板还是平民；拿到词的人，也不确定自己是不是卧底。",
+        "带白板的局不限投票轮数。平民获胜：把卧底和白板都投出去。卧底获胜：平民人数不比「卧底 + 白板」多。",
+        "白板怎么赢：一直没被淘汰、撑到卧底获胜，就和卧底一起算赢；卧底都出局后撑到平民人数不比自己多，白板独自获胜；被投票淘汰时有一次机会猜平民的词语，猜中也是白板独自获胜、游戏立刻结束。主动退出或掉线不能猜词。",
+        "带白板时的人数：6～10 人局是 1 卧底 1 白板，11～12 人局是 2 卧底 1 白板，其余都是平民。不足 6 人时按经典玩法进行。",
+        "随机模式：每局随机抽一种配置，开局时不公布，结束后才揭晓——可能是经典玩法，可能带白板（6 人及以上），还有约一成的机会碰上彩蛋局「平民都没有词，只有卧底有词」。所以没拿到词的人，不确定自己是白板还是平民；拿到词的人，也不确定自己是不是卧底。",
+        "卧底人数可以在「设置」里自己指定（1～3 人）；人太少放不下时会自动减少。",
       ],
     ],
     [

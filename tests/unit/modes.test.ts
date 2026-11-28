@@ -82,24 +82,54 @@ describe("白板模式", () => {
     expect(room.view("w").game!.myWord).toBeNull();
   });
 
-  it("白板是独立的一方：找出卧底平民就赢，白板还活着则一同获胜", () => {
+  it("只投出卧底不算赢：还要把白板投出去；白板猜错后平民获胜", () => {
     const room = start(6, "blank");
     const [uc] = room.ids_("undercover");
     const [blank] = room.ids_("blank");
     room.eliminate(uc!);
-    expect(room.phase).toBe("GAME_RESULT");
-    expect(room.game.result).toEqual({ winner: "civilian", reason: "undercover_out", forfeit: false, blankWon: true });
-    expect(room.view(blank!).game!.result!.blankWon).toBe(true);
-    expect(room.chat.at(-1)!.text).toBe("游戏结束，平民获胜！白板活到了最后，也算获胜");
+    expect(room.phase).toBe("ROUND_RESULT");
+    room.eliminate(blank!);
+    expect(room.phase).toBe("BLANK_GUESS");
+    room.g(blank!, "guess", { text: "猜错" });
+    expect(room.game.result).toEqual({ winner: "civilian", reason: "undercover_out", forfeit: false });
+    expect(room.view(blank!).game!.result!.blankWon).toBe(false);
   });
 
-  it("平民只剩 2 人时卧底获胜（白板不算人数），活着的白板一同获胜", () => {
+  it("平民人数不比「卧底 + 白板」多时卧底获胜，活着的白板一同获胜", () => {
     const room = start(6, "blank");
     const civ = room.ids_("civilian");
     room.eliminate(civ[0]!);
     expect(room.phase).toBe("ROUND_RESULT");
     room.eliminate(civ[1]!);
-    expect(room.game.result).toMatchObject({ winner: "undercover", reason: "civilians_down", blankWon: true });
+    expect(room.game.result).toEqual({ winner: "undercover", reason: "civilians_down", forfeit: false, blankWon: true });
+    expect(room.chat.at(-1)!.text).toBe("游戏结束，卧底获胜！白板活到了最后，也算获胜");
+  });
+
+  it("卧底出局后白板撑到平民人数不比自己多：白板独自获胜", () => {
+    const room = start(6, "blank");
+    const civ = room.ids_("civilian");
+    room.eliminate(room.ids_("undercover")[0]!);
+    for (let i = 0; i < 2; i++) room.eliminate(civ[i]!);
+    expect(room.phase).toBe("ROUND_RESULT");
+    room.eliminate(civ[2]!);
+    expect(room.game.result).toEqual({ winner: "blank", reason: "blank_last", forfeit: false, blankWon: true });
+  });
+
+  it("带白板的局不限投票轮数；连续 3 轮无人淘汰仍判平局", () => {
+    const room = start(12, "blank");
+    const civ = room.ids_("civilian");
+    // 9 平民 2 卧底 1 白板：投出 5 名平民后还剩 4 > 3，继续
+    for (let i = 0; i < 5; i++) room.eliminate(civ[i]!);
+    expect(room.phase).toBe("ROUND_RESULT");
+    for (let i = 0; i < 2; i++) {
+      room.toVoting();
+      room.voteAll({}, null);
+      expect(room.phase).toBe("ROUND_RESULT");
+    }
+    expect(room.game.round).toBe(7);
+    room.toVoting();
+    room.voteAll({}, null);
+    expect(room.game.result).toMatchObject({ winner: "draw", reason: "no_elimination" });
   });
 
   /** 6 人白板局，第一轮把白板投出，停在猜词阶段 */
@@ -140,6 +170,14 @@ describe("白板模式", () => {
     room.eliminate(room.ids_("undercover")[0]!);
     expect(room.game.result).toEqual({ winner: "civilian", reason: "undercover_out", forfeit: false });
     expect(room.view(blank).game!.result!.blankWon).toBe(false);
+  });
+
+  it("猜词阶段平民退出到人数不足：还没猜完的白板不算在场，也不算赢", () => {
+    const { room, blank } = guessing();
+    // 4 平民 1 卧底（白板待猜词）：3 名平民退出后平民 1 ≤ 卧底 1
+    for (const id of room.ids_("civilian").slice(0, 3)) room.act(id, { a: "leave" });
+    expect(room.game.result).toEqual({ winner: "undercover", reason: "civilians_down", forfeit: true });
+    expect(room.game.players.find((p) => p.id === blank)!.alive).toBe(false);
   });
 
   it("猜对：白板独自获胜，游戏立刻结束", () => {
@@ -216,7 +254,7 @@ describe("随机模式", () => {
   /** 多试一些种子，统计各种配置出现的情况 */
   function sample(n: number): Map<Variant, Room> {
     const seen = new Map<Variant, Room>();
-    for (let seed = 1; seed <= 60; seed++) {
+    for (let seed = 1; seed <= 200; seed++) {
       const room = start(n, "random", seed);
       if (!seen.has(room.game.variant!)) seen.set(room.game.variant!, room);
     }
@@ -253,6 +291,15 @@ describe("随机模式", () => {
     expect(room.view("p1").game!.result!.words.civilian).toBe("");
   });
 
+  it("平民无词是彩蛋：大约一成的局", () => {
+    for (const n of [5, 8]) {
+      let noword = 0;
+      for (let seed = 1; seed <= 400; seed++) if (start(n, "random", seed).game.variant === "noword") noword++;
+      expect(noword).toBeGreaterThan(20);
+      expect(noword).toBeLessThan(60);
+    }
+  });
+
   it("随机到带白板时人数与白板模式相同", () => {
     expect(count(sample(8).get("blank")!)).toEqual({ civilian: 6, undercover: 1, blank: 1 });
   });
@@ -279,41 +326,16 @@ describe("9～12 人局", () => {
     expect(room.chat.some((m) => m.text.includes(`其中卧底 ${expected.undercover} 人、白板 1 人`))).toBe(true);
   });
 
-  it("白板 10 人局（1 名卧底）最多 5 轮投票；经典 10 人局是 7 轮", () => {
-    const room = start(10, "blank");
-    const civ = room.ids_("civilian");
-    for (let i = 0; i < 4; i++) room.eliminate(civ[i]!);
-    expect(room.phase).toBe("ROUND_RESULT");
-    room.toVoting();
-    room.voteAll({}, null);
-    expect(room.game.round).toBe(5);
-    expect(room.game.result).toMatchObject({ winner: "undercover", reason: "round_limit", blankWon: true });
-
-    const classic = start(10, "classic");
-    const c = classic.ids_("civilian");
-    for (let i = 0; i < 5; i++) classic.eliminate(c[i]!);
-    expect(classic.game.round).toBe(5);
-    expect(classic.phase).toBe("ROUND_RESULT");
-  });
-
-  it("最后一轮投出白板且猜错：轮数用完，卧底获胜", () => {
-    const room = start(10, "blank");
-    const civ = room.ids_("civilian");
-    const [blank] = room.ids_("blank");
-    for (let i = 0; i < 4; i++) room.eliminate(civ[i]!);
-    room.eliminate(blank!);
-    expect(room.phase).toBe("BLANK_GUESS");
-    room.g(blank!, "guess", { text: "猜错" });
-    expect(room.game.result).toEqual({ winner: "undercover", reason: "round_limit", forfeit: false });
-  });
-
-  it("白板 12 人局要找出 2 名卧底；最多 9 轮", () => {
+  it("白板 12 人局要把 2 名卧底和白板都投出去", () => {
     const room = start(12, "blank");
     const uc = room.ids_("undercover");
+    const [blank] = room.ids_("blank");
     room.eliminate(uc[0]!);
-    expect(room.phase).toBe("ROUND_RESULT");
     room.eliminate(uc[1]!);
-    expect(room.game.result).toMatchObject({ winner: "civilian", blankWon: true });
+    expect(room.phase).toBe("ROUND_RESULT");
+    room.eliminate(blank!);
+    room.advance(T.guess);
+    expect(room.game.result).toMatchObject({ winner: "civilian", reason: "undercover_out" });
   });
 
   it("12 人局最多 9 轮投票：第 5 轮后仍继续，第 9 轮后卧底阵营仍存活则获胜", () => {
@@ -338,5 +360,53 @@ describe("9～12 人局", () => {
     const room = start(12, "classic");
     for (const id of room.ids_("undercover")) room.eliminate(id);
     expect(room.game.result).toMatchObject({ winner: "civilian", reason: "undercover_out" });
+  });
+});
+
+describe("卧底人数设置", () => {
+  const set = (room: Room, count: number) => room.act("p1", { a: "set_undercover", count });
+
+  it("默认自动；入座玩家在大厅可改并有系统提示；旁观者与非法值被拒绝", () => {
+    const room = new Room();
+    room.connect("p1");
+    room.connect("p2");
+    room.act("p1", { a: "join" });
+    expect(room.view("p2").undercover).toBe(0);
+    expect(room.act("p2", { a: "set_undercover", count: 2 })).toEqual({ ok: false, err: "not_allowed" });
+    for (const bad of [4, -1, 1.5]) expect(set(room, bad)).toEqual({ ok: false, err: "bad_request" });
+    expect(set(room, 2)).toEqual({ ok: true });
+    expect(room.view("p2").undercover).toBe(2);
+    expect(room.chat.at(-1)!.text).toBe("p1 把卧底人数改成了 2 人");
+    expect(set(room, 0)).toEqual({ ok: true });
+    expect(room.chat.at(-1)!.text).toBe("p1 把卧底人数改成了自动");
+  });
+
+  function startWith(n: number, mode: GameMode, undercover: number): Room {
+    const room = new Room();
+    for (let i = 1; i <= n; i++) {
+      room.connect(`p${i}`);
+      room.act(`p${i}`, { a: "join" });
+    }
+    if (mode !== "classic") room.act("p1", { a: "set_mode", mode });
+    expect(set(room, undercover)).toEqual({ ok: true });
+    for (let i = 1; i <= n; i++) room.act(`p${i}`, { a: "ready", on: true });
+    room.advance(T.countdown);
+    return room;
+  }
+
+  it.each([
+    [8, "classic", 3, { civilian: 5, undercover: 3, blank: 0 }],
+    [8, "classic", 1, { civilian: 7, undercover: 1, blank: 0 }],
+    [10, "blank", 2, { civilian: 7, undercover: 2, blank: 1 }],
+    [12, "blank", 1, { civilian: 10, undercover: 1, blank: 1 }],
+    // 人数不够时自动减少
+    [4, "classic", 3, { civilian: 3, undercover: 1, blank: 0 }],
+    [5, "classic", 3, { civilian: 3, undercover: 2, blank: 0 }],
+    [6, "blank", 3, { civilian: 4, undercover: 1, blank: 1 }],
+    [8, "blank", 3, { civilian: 5, undercover: 2, blank: 1 }],
+  ] as const)("%i 人 %s 局指定 %i 名卧底", (n, mode, undercover, expected) => {
+    const room = startWith(n, mode, undercover);
+    expect(count(room)).toEqual(expected);
+    expect(room.chat.some((m) => m.text.includes(`其中卧底 ${expected.undercover} 人`))).toBe(true);
   });
 });

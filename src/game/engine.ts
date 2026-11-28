@@ -13,6 +13,8 @@ import {
   formatDuration,
   GAME_MODES,
   GAME_OPTIONS,
+  maxUndercover,
+  UNDERCOVER_CHOICES,
   LIMITS,
   normalizeAvatar,
   normalizeName,
@@ -215,6 +217,8 @@ export class Engine {
         return this.setAvatar(user, action);
       case "set_mode":
         return this.setMode(user, action.mode);
+      case "set_undercover":
+        return this.setUndercover(user, action.count);
       case "set_option":
         return this.setOption(user, action.key, action.value);
       case "confirm_word":
@@ -309,14 +313,26 @@ export class Engine {
     return OK;
   }
 
+  /** 设置卧底人数（0 为自动），权限与修改游戏设置相同 */
+  private setUndercover(user: User, count: number): Result {
+    if (!(UNDERCOVER_CHOICES as readonly number[]).includes(count)) return fail("bad_request");
+    if (!this.canConfigure(user)) return fail("not_allowed");
+    if ((this.s.undercover ?? 0) === count) return OK;
+    this.s.undercover = count;
+    this.system(`${user.name} 把卧底人数改成了${count === 0 ? "自动" : ` ${count} 人`}`);
+    return OK;
+  }
+
   /** 决定这一局实际的身份配置。只有随机模式才消耗随机数 */
   private pickVariant(playerCount: number): Variant {
     const blankOk = playerCount >= BLANK_MIN_PLAYERS;
     const mode = this.mode();
     if (mode === "blank") return blankOk ? "blank" : "classic";
     if (mode === "random") {
-      const pool: Variant[] = blankOk ? ["classic", "blank", "noword"] : ["classic", "noword"];
-      return pool[Math.floor(this.deps.random() * pool.length)]!;
+      // 「平民无词」是彩蛋，只有约一成的机会；其余在可用的配置里平分
+      const r = this.deps.random();
+      if (r < RULES.nowordChance) return "noword";
+      return blankOk && r < RULES.nowordChance + (1 - RULES.nowordChance) / 2 ? "blank" : "classic";
     }
     return "classic";
   }
@@ -513,6 +529,8 @@ export class Engine {
     const variant = this.pickVariant(this.seated().length);
     const seated = this.shuffle(this.seated());
     const table = { blank: 0, ...(variant === "blank" ? BLANK_TABLE : ROLE_TABLE)[seated.length]! };
+    // 玩家指定了卧底人数：人数不够时自动减到允许的最大值
+    if (s.undercover) table.undercover = Math.min(s.undercover, maxUndercover(seated.length, table.blank > 0));
     const { pair, index } = this.pickPair();
     const swap = deps.random() < 0.5;
     const players: GamePlayer[] = seated.map((u, i) => ({
@@ -566,10 +584,9 @@ export class Engine {
     const g = this.s.game!;
     g.round++;
     g.rounds.push({ n: g.round, descs: [], votes: null, tie: null, eliminated: null, outcome: null });
-    // 每轮轮换首位发言人
-    const start = (g.round - 1) % g.order.length;
-    const rotated = [...g.order.slice(start), ...g.order.slice(0, start)];
-    g.queue = rotated.filter((id) => this.isAlive(id));
+    // 每轮重新随机发言顺序
+    g.order = this.shuffle(g.order);
+    g.queue = g.order.filter((id) => this.isAlive(id));
     this.system(`第 ${g.round} 轮描述开始`);
     this.setPhase("DESCRIBING", this.duration("describe"), now);
   }
@@ -693,14 +710,25 @@ export class Engine {
    */
   private checkWin(afterVote: boolean): { winner: Winner; reason: EndReason } | null {
     const g = this.s.game!;
-    const alive = this.alive();
+    // 正在猜词的白板已经被投出，不算在场
+    const alive = this.alive().filter((p) => p.id !== g.guesser);
     const undercover = alive.filter((p) => p.role === "undercover").length;
     const civilian = alive.filter((p) => p.role === "civilian").length;
     if (alive.length === 0) return { winner: "aborted", reason: "no_players" };
+    if (g.players.some((p) => p.role === "blank")) {
+      // 带白板的局：平民要把卧底和白板都投出去；不限轮数；平民不比「坏人」多就输
+      const blank = alive.length - undercover - civilian;
+      if (undercover + blank === 0) return { winner: "civilian", reason: "undercover_out" };
+      if (civilian <= undercover + blank) {
+        return undercover > 0 ? { winner: "undercover", reason: "civilians_down" } : { winner: "blank", reason: "blank_last" };
+      }
+      if (afterVote && g.noElim >= RULES.maxNoElimination) return { winner: "draw", reason: "no_elimination" };
+      return null;
+    }
     if (undercover === 0) return { winner: "civilian", reason: "undercover_out" };
     const civiliansDown = g.players.length === 3 ? undercover >= civilian : civilian <= 2;
     if (civiliansDown) return { winner: "undercover", reason: "civilians_down" };
-    if (afterVote && g.round >= maxVoteRounds(g.players.length, g.variant)) return { winner: "undercover", reason: "round_limit" };
+    if (afterVote && g.round >= maxVoteRounds(g.players.length)) return { winner: "undercover", reason: "round_limit" };
     if (afterVote && g.noElim >= RULES.maxNoElimination) return { winner: "draw", reason: "no_elimination" };
     return null;
   }

@@ -34,6 +34,8 @@ export function endReasonText(reason: EndReason, forfeit: boolean, rounds = 5): 
       return forfeit ? "有玩家退出或掉线，平民人数不足" : "平民人数不足，卧底潜伏成功";
     case "round_limit":
       return `${rounds} 轮投票后仍有卧底存活`;
+    case "blank_last":
+      return "卧底都出局了，但白板撑到了最后";
     case "blank_guess":
       return "白板被投出后，猜中了平民的词语";
     case "no_elimination":

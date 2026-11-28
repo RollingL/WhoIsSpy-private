@@ -1,5 +1,5 @@
 /** 游戏结算页：胜负、词语、身份、每轮描述与投票、淘汰顺序、耗时 */
-import type { GameView } from "../shared/protocol";
+import { VARIANT_LABEL, type GameView } from "../shared/protocol";
 import { errorText } from "./lib/api";
 import { endReasonText, formatDuration, OUT_LABEL, playerName, ROLE_LABEL, WINNER_LABEL } from "./lib/labels";
 import type { RoomProps } from "./Room";
@@ -12,7 +12,9 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
   const mine = game.players.find((p) => p.id === view.me);
   const outOrder = game.players.filter((p) => p.out).sort((a, b) => a.out!.round - b.out!.round);
   const tone = result.winner === "undercover" ? "text-accent" : result.winner === "civilian" ? "text-good" : "text-ink";
-  const iWon = mine?.role !== undefined && mine.role === result.winner;
+  // 白板与卧底同属卧底阵营
+  const iWon = mine?.role !== undefined && (mine.role === "civilian" ? "civilian" : "undercover") === result.winner;
+  const hasBlank = game.players.some((p) => p.role === "blank");
 
   const playAgain = async () => {
     // 结算阶段由任意一位参赛者点击即可回到大厅；已经回到大厅时直接关闭
@@ -32,7 +34,12 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
             <h2 className={`mt-1 text-[34px] font-bold tracking-tight ${tone}`} data-testid="winner">
               {WINNER_LABEL[result.winner]}
             </h2>
-            <p className="text-mute mt-1 text-sm">{endReasonText(result.reason, result.forfeit)}</p>
+            <p className="text-mute mt-1 text-sm">{endReasonText(result.reason, result.forfeit, hasBlank, game.rounds.length)}</p>
+            {game.mode === "random" && game.variant && (
+              <p className="text-mute mt-1 text-xs" data-testid="variant">
+                随机模式 · 本局配置：{VARIANT_LABEL[game.variant]}
+              </p>
+            )}
             {mine && (result.winner === "civilian" || result.winner === "undercover") && (
               <p className="mt-2 text-sm font-medium">{iWon ? "🎉 你所在的阵营赢了" : "你所在的阵营输了"}</p>
             )}
@@ -42,7 +49,7 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
             <Card className="p-3 text-center">
               <p className="text-good text-xs font-semibold">平民词语</p>
               <p className="mt-1 text-xl font-bold" data-testid="word-civilian">
-                {result.words.civilian}
+                {result.words.civilian || "（没有词）"}
               </p>
             </Card>
             <Card className="p-3 text-center">
@@ -67,7 +74,7 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
                   )}
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      p.role === "undercover" ? "bg-accent-soft text-accent" : "bg-fill text-good"
+                      p.role === "civilian" ? "bg-fill text-good" : "bg-accent-soft text-accent"
                     }`}
                   >
                     {p.role ? ROLE_LABEL[p.role] : ""}

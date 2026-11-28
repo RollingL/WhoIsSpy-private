@@ -13,7 +13,7 @@ export const PHASE_LABEL: Record<Phase, string> = {
   GAME_RESULT: "游戏结束",
 };
 
-export const ROLE_LABEL: Record<Role, string> = { civilian: "平民", undercover: "卧底" };
+export const ROLE_LABEL: Record<Role, string> = { civilian: "平民", undercover: "卧底", blank: "白板" };
 
 export const WINNER_LABEL: Record<Winner, string> = {
   civilian: "平民获胜",
@@ -24,14 +24,15 @@ export const WINNER_LABEL: Record<Winner, string> = {
 
 export const OUT_LABEL: Record<OutReason, string> = { voted: "被投票淘汰", quit: "主动退出", offline: "掉线超时" };
 
-export function endReasonText(reason: EndReason, forfeit: boolean): string {
+export function endReasonText(reason: EndReason, forfeit: boolean, hasBlank = false, rounds = 5): string {
+  const bad = hasBlank ? "卧底和白板" : "卧底";
   switch (reason) {
     case "undercover_out":
-      return forfeit ? "卧底退出或掉线，已全部出局" : "所有卧底都被找出来了";
+      return forfeit ? `${bad}退出或掉线，已全部出局` : `所有${bad}都被找出来了`;
     case "civilians_down":
       return forfeit ? "有玩家退出或掉线，平民人数不足" : "平民人数不足，卧底潜伏成功";
     case "round_limit":
-      return "5 轮投票后仍有卧底存活";
+      return `${rounds} 轮投票后仍有${hasBlank ? "卧底或白板" : "卧底"}存活`;
     case "no_elimination":
       return "连续 3 轮无人被淘汰";
     case "no_players":

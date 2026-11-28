@@ -42,8 +42,13 @@ test("各种屏幕尺寸下布局完整：无横向溢出，输入框与主要�
 
   // 模拟键盘弹出后的可视高度（屏幕下半部分被键盘占据）
   await page.setViewportSize({ width: 390, height: 844 - 336 });
-  const box = (await composer(page).boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(844 - 336);
+  // 应用高度由脚本在 resize 事件后更新，所以要等布局跟上再量
+  await expect
+    .poll(async () => {
+      const box = (await composer(page).boundingBox())!;
+      return box.y + box.height;
+    })
+    .toBeLessThanOrEqual(844 - 336);
 });
 
 /** 键盘弹出后剩下的可见高度：从宽裕到极端（小屏手机 + 带候选栏的中文输入法 + 浏览器工具栏） */
@@ -123,6 +128,31 @@ test("昵称页在键盘弹出后输入框与按钮仍然可见", async ({ brows
   const btn = (await page.getByRole("button", { name: "进入游戏" }).boundingBox())!;
   expect(btn.y + btn.height).toBeLessThanOrEqual(300);
   await page.context().close();
+});
+
+test("12 人局在小屏上布局完整：大厅与投票阶段输入框和按钮都在屏幕内", async ({ join }) => {
+  const names = ["一号名字很长很长", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
+  const pages = await startGame(join, names);
+  const page = pages[0]!;
+  const check = async (label: string) => {
+    for (const s of [SCREENS[0]!, SCREENS[1]!, SCREENS[3]!]) {
+      await page.setViewportSize({ width: s.width, height: s.height });
+      await page.waitForTimeout(80);
+      const where = `${label} @ ${s.name}`;
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${where} 横向溢出`).toBeLessThanOrEqual(0);
+      const box = (await composer(page).boundingBox())!;
+      expect(box.y + box.height, `${where} 输入框超出屏幕`).toBeLessThanOrEqual(s.height);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+  await expect(page.getByTestId("players").locator("li")).toHaveCount(12);
+  await check("看词（12 人）");
+  await playToVoting(pages);
+  await check("投票（12 人）");
+  // 11 个投票对象都能点到（面板内可滚动）
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.getByTestId("vote-十二").click();
+  await expect(page.getByTestId("vote-十二")).toBeChecked();
 });
 
 test("结算页在小屏上可滚动且底部按钮固定可见", async ({ join }) => {

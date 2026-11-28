@@ -1,5 +1,16 @@
 /** 服务端内部的完整房间状态（可直接 JSON 序列化持久化）。绝不整体下发给客户端。 */
-import type { AvatarChoice, EndReason, GameSettings, OutReason, Phase, Role, RoundView, Winner } from "../shared/protocol";
+import type {
+  AvatarChoice,
+  EndReason,
+  GameMode,
+  GameSettings,
+  OutReason,
+  Phase,
+  Role,
+  RoundView,
+  Variant,
+  Winner,
+} from "../shared/protocol";
 
 export interface User {
   id: string;
@@ -33,7 +44,11 @@ export interface Game {
   players: GamePlayer[];
   /** 开局随机决定的发言顺序 */
   order: string[];
+  /** 平民词为空字符串表示「平民无词」配置 */
   words: { civilian: string; undercover: string };
+  /** 开局时的玩法模式与实际配置。旧版本保存的对局里没有这两个字段，按经典处理 */
+  mode?: GameMode;
+  variant?: Variant;
   /** 当前待发言队列 */
   queue: string[];
   confirms: string[];
@@ -58,6 +73,8 @@ export interface RoomState {
   idleSince: number | null;
   /** 玩家在大厅里改过的设置（秒）；没改过的项沿用默认时长。旧版本保存的状态里没有这个字段 */
   settings?: Partial<GameSettings>;
+  /** 下一局的玩法模式；没设置过则为经典 */
+  mode?: GameMode;
 }
 
 export function newRoomState(): RoomState {

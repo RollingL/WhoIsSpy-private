@@ -9,7 +9,9 @@
  * 并按 nextDeadline() 设置下一次定时器。
  */
 import {
+  BLANK_MIN_PLAYERS,
   formatDuration,
+  GAME_MODES,
   GAME_OPTIONS,
   LIMITS,
   normalizeAvatar,
@@ -20,15 +22,17 @@ import {
   type Channel,
   type EndReason,
   type ErrorCode,
+  type GameMode,
   type GameSettings,
   type OptionKey,
   type OutReason,
   type Phase,
   type Role,
+  type Variant,
   type VoteView,
   type Winner,
 } from "../shared/protocol";
-import { MAX_PLAYERS, MIN_PLAYERS, ROLE_TABLE, RULES, type Timings } from "./config";
+import { BLANK_TABLE, MAX_PLAYERS, maxVoteRounds, MIN_PLAYERS, ROLE_TABLE, RULES, type Timings } from "./config";
 import type { Game, GamePlayer, RoomState, RoundRecord, User } from "./types";
 
 export type WordPair = readonly [string, string];
@@ -55,7 +59,7 @@ export type Result = { ok: true } | { ok: false; err: ErrorCode };
 const OK: Result = { ok: true };
 const fail = (err: ErrorCode): Result => ({ ok: false, err });
 
-const ROLE_NAME: Record<Role, string> = { civilian: "平民", undercover: "卧底" };
+const ROLE_NAME: Record<Role, string> = { civilian: "平民", undercover: "卧底", blank: "白板" };
 const GAME_ACTIONS = new Set(["confirm_word", "describe", "end_discussion", "vote"]);
 
 export class Engine {
@@ -127,6 +131,11 @@ export class Engine {
       discuss: Math.round(this.duration("discuss") / 1000),
       vote: Math.round(this.duration("vote") / 1000),
     };
+  }
+
+  /** 下一局的玩法模式 */
+  mode(): GameMode {
+    return this.s.mode ?? "classic";
   }
 
   /** 下一个需要定时器唤醒的时间点 */
@@ -201,6 +210,8 @@ export class Engine {
         return this.sendChat(user, action.text);
       case "set_avatar":
         return this.setAvatar(user, action);
+      case "set_mode":
+        return this.setMode(user, action.mode);
       case "set_option":
         return this.setOption(user, action.key, action.value);
       case "confirm_word":
@@ -272,11 +283,37 @@ export class Engine {
   private setOption(user: User, key: OptionKey, value: number): Result {
     const option = Object.hasOwn(GAME_OPTIONS, key) ? GAME_OPTIONS[key] : undefined;
     if (!option || !option.choices.includes(value)) return fail("bad_request");
-    if (!user.seat || (this.s.phase !== "LOBBY" && this.s.phase !== "GAME_RESULT")) return fail("not_allowed");
+    if (!this.canConfigure(user)) return fail("not_allowed");
     if (this.settings()[key] === value) return OK;
     this.s.settings = { ...this.s.settings, [key]: value };
     this.system(`${user.name} 把${option.label}改成了 ${formatDuration(value)}`);
     return OK;
+  }
+
+  private canConfigure(user: User): boolean {
+    return user.seat && (this.s.phase === "LOBBY" || this.s.phase === "GAME_RESULT");
+  }
+
+  /** 切换玩法模式，权限与修改游戏设置相同 */
+  private setMode(user: User, mode: GameMode): Result {
+    if (!Object.hasOwn(GAME_MODES, mode)) return fail("bad_request");
+    if (!this.canConfigure(user)) return fail("not_allowed");
+    if (this.mode() === mode) return OK;
+    this.s.mode = mode;
+    this.system(`${user.name} 把玩法改成了「${GAME_MODES[mode].label}模式」`);
+    return OK;
+  }
+
+  /** 决定这一局实际的身份配置。只有随机模式才消耗随机数 */
+  private pickVariant(playerCount: number): Variant {
+    const blankOk = playerCount >= BLANK_MIN_PLAYERS;
+    const mode = this.mode();
+    if (mode === "blank") return blankOk ? "blank" : "classic";
+    if (mode === "random") {
+      const pool: Variant[] = blankOk ? ["classic", "blank", "noword"] : ["classic", "noword"];
+      return pool[Math.floor(this.deps.random() * pool.length)]!;
+    }
+    return "classic";
   }
 
   private sendChat(user: User, raw: string): Result {
@@ -455,14 +492,16 @@ export class Engine {
 
   private startGame(now: number): void {
     const { deps, s } = this;
+    const mode = this.mode();
+    const variant = this.pickVariant(this.seated().length);
     const seated = this.shuffle(this.seated());
-    const table = ROLE_TABLE[seated.length]!;
+    const table = { blank: 0, ...(variant === "blank" ? BLANK_TABLE : ROLE_TABLE)[seated.length]! };
     const { pair, index } = this.pickPair();
     const swap = deps.random() < 0.5;
     const players: GamePlayer[] = seated.map((u, i) => ({
       id: u.id,
       name: u.name,
-      role: i < table.undercover ? "undercover" : "civilian",
+      role: i < table.undercover ? "undercover" : i < table.undercover + table.blank ? "blank" : "civilian",
       alive: true,
       out: null,
     }));
@@ -475,7 +514,9 @@ export class Engine {
       // 再洗一次牌：发言顺序与身份无关
       players: this.shuffle(players),
       order: this.shuffle(players.map((p) => p.id)),
-      words: { civilian: pair[swap ? 1 : 0], undercover: pair[swap ? 0 : 1] },
+      words: { civilian: variant === "noword" ? "" : pair[swap ? 1 : 0], undercover: pair[swap ? 0 : 1] },
+      mode,
+      variant,
       queue: [],
       confirms: [],
       ballots: {},
@@ -485,7 +526,12 @@ export class Engine {
     };
     s.recent = [...s.recent, index].slice(-Math.min(RULES.recentPairs, Math.floor(deps.pairs.length / 2)));
     for (const u of Object.values(s.users)) u.ready = false;
-    this.system(`游戏开始！本局 ${players.length} 人，其中卧底 ${table.undercover} 人。请查看自己的词语`);
+    const lineup =
+      mode === "random"
+        ? "随机模式，身份配置保密，结束后揭晓"
+        : `其中卧底 ${table.undercover} 人${table.blank ? `、白板 ${table.blank} 人` : ""}`;
+    // （随机模式下不公布人数）
+    this.system(`游戏开始！本局 ${players.length} 人，${lineup}。请查看自己的词语`);
     this.setPhase("WORD_REVEAL", deps.timings.reveal, now);
   }
 
@@ -604,13 +650,14 @@ export class Engine {
   private checkWin(afterVote: boolean): { winner: Winner; reason: EndReason } | null {
     const g = this.s.game!;
     const alive = this.alive();
-    const undercover = alive.filter((p) => p.role === "undercover").length;
+    // 卧底阵营 = 卧底 + 白板
+    const undercover = alive.filter((p) => p.role !== "civilian").length;
     const civilian = alive.length - undercover;
     if (alive.length === 0) return { winner: "aborted", reason: "no_players" };
     if (undercover === 0) return { winner: "civilian", reason: "undercover_out" };
     const civiliansDown = g.players.length === 3 ? undercover >= civilian : civilian <= 2;
     if (civiliansDown) return { winner: "undercover", reason: "civilians_down" };
-    if (afterVote && g.round >= RULES.maxVoteRounds) return { winner: "undercover", reason: "round_limit" };
+    if (afterVote && g.round >= maxVoteRounds(g.players.length)) return { winner: "undercover", reason: "round_limit" };
     if (afterVote && g.noElim >= RULES.maxNoElimination) return { winner: "draw", reason: "no_elimination" };
     return null;
   }

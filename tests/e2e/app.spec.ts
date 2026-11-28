@@ -99,15 +99,15 @@ test.describe("游戏设置", () => {
   });
 });
 
-test("倒计时可取消；座位满 8 人后只能旁观", async ({ join }) => {
-  const names = ["一", "二", "三", "四", "五", "六", "七", "八"];
+test("座位满 12 人后只能旁观", async ({ join }) => {
+  const names = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
   const pages = [];
   for (const n of names) pages.push(await join(n));
   for (const p of pages) await p.getByRole("button", { name: "加入游戏" }).click();
-  const ninth = await join("九");
+  const ninth = await join("十三");
   await expect(ninth.getByRole("button", { name: "座位已满，只能旁观" })).toBeDisabled();
-  await expect(ninth.getByTestId("counts")).toHaveText("在线 9 · 参与 8/8 · 旁观 1");
-  await pages[7]!.getByRole("button", { name: "转为旁观" }).click();
+  await expect(ninth.getByTestId("counts")).toHaveText("在线 13 · 参与 12/12 · 旁观 1");
+  await pages[11]!.getByRole("button", { name: "转为旁观" }).click();
   await expect(ninth.getByRole("button", { name: "加入游戏" })).toBeEnabled();
 });
 
@@ -196,7 +196,7 @@ test.describe("头像", () => {
     // 离开足够久被移出房间，再回来：头像还在
     await a.goto("about:blank");
     await expect(b.getByTestId("player-小明")).toBeHidden();
-    await expect(b.getByTestId("counts")).toHaveText("在线 1 · 参与 0/8 · 旁观 1");
+    await expect(b.getByTestId("counts")).toHaveText("在线 1 · 参与 0/12 · 旁观 1");
     await a.goto("/");
     await expect(a.getByTestId("stage")).toBeVisible();
     await say(a, "我回来了");
@@ -254,7 +254,7 @@ test("同一身份在多个标签页打开：状态同步", async ({ join }) => 
   await expect(tab2.getByTestId("stage")).toBeVisible();
   await tab2.getByRole("button", { name: "加入游戏" }).click();
   await expect(a.getByRole("button", { name: "准备", exact: true })).toBeVisible();
-  await expect(a.getByTestId("counts")).toHaveText("在线 1 · 参与 1/8 · 旁观 0");
+  await expect(a.getByTestId("counts")).toHaveText("在线 1 · 参与 1/12 · 旁观 0");
 });
 
 test.describe("PWA", () => {

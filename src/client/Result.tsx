@@ -1,0 +1,137 @@
+/** 游戏结算页：胜负、词语、身份、每轮描述与投票、淘汰顺序、耗时 */
+import type { GameView } from "../shared/protocol";
+import { errorText } from "./lib/api";
+import { endReasonText, formatDuration, OUT_LABEL, playerName, ROLE_LABEL, WINNER_LABEL } from "./lib/labels";
+import type { RoomProps } from "./Room";
+import { VoteList } from "./Stage";
+import { Avatar, Button, Card } from "./ui/kit";
+
+export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { game: GameView; onClose: () => void }) {
+  const result = game.result!;
+  const me = view.users.find((u) => u.id === view.me);
+  const mine = game.players.find((p) => p.id === view.me);
+  const outOrder = game.players.filter((p) => p.out).sort((a, b) => a.out!.round - b.out!.round);
+  const tone = result.winner === "undercover" ? "text-accent" : result.winner === "civilian" ? "text-good" : "text-ink";
+  const iWon = mine?.role !== undefined && mine.role === result.winner;
+
+  const playAgain = async () => {
+    // 结算阶段由任意一位参赛者点击即可回到大厅；已经回到大厅时直接关闭
+    if (view.phase === "GAME_RESULT") {
+      const res = await conn.act({ a: "play_again" });
+      if (!res.ok && res.err !== "stale") return toast(errorText(res.err));
+    }
+    onClose();
+  };
+
+  return (
+    <div className="bg-bg animate-fade absolute inset-0 z-30 flex flex-col" role="dialog" aria-label="游戏结算" data-testid="result">
+      <div className="scroll-y pt-safe px-safe flex-1">
+        <div className="mx-auto flex max-w-lg flex-col gap-3 pb-4">
+          <header className="pt-6 pb-2 text-center">
+            <p className="text-mute text-xs tracking-widest">游戏结束</p>
+            <h2 className={`mt-1 text-[34px] font-bold tracking-tight ${tone}`} data-testid="winner">
+              {WINNER_LABEL[result.winner]}
+            </h2>
+            <p className="text-mute mt-1 text-sm">{endReasonText(result.reason, result.forfeit)}</p>
+            {mine && (result.winner === "civilian" || result.winner === "undercover") && (
+              <p className="mt-2 text-sm font-medium">{iWon ? "🎉 你所在的阵营赢了" : "你所在的阵营输了"}</p>
+            )}
+          </header>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Card className="p-3 text-center">
+              <p className="text-good text-xs font-semibold">平民词语</p>
+              <p className="mt-1 text-xl font-bold" data-testid="word-civilian">
+                {result.words.civilian}
+              </p>
+            </Card>
+            <Card className="p-3 text-center">
+              <p className="text-accent text-xs font-semibold">卧底词语</p>
+              <p className="mt-1 text-xl font-bold" data-testid="word-undercover">
+                {result.words.undercover}
+              </p>
+            </Card>
+          </div>
+
+          <Card className="p-3">
+            <h3 className="text-mute mb-2 text-xs font-semibold">玩家身份</h3>
+            <ul className="flex flex-col gap-2">
+              {game.players.map((p) => (
+                <li key={p.id} className="flex items-center gap-2.5">
+                  <Avatar id={p.id} name={p.name} size={30} />
+                  <span className={`min-w-0 flex-1 truncate text-[15px] ${p.id === view.me ? "font-bold" : ""}`}>{p.name}</span>
+                  {p.out && (
+                    <span className="text-mute text-xs">
+                      第 {Math.max(1, p.out.round)} 轮{OUT_LABEL[p.out.reason]}
+                    </span>
+                  )}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                      p.role === "undercover" ? "bg-accent-soft text-accent" : "bg-fill text-good"
+                    }`}
+                  >
+                    {p.role ? ROLE_LABEL[p.role] : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+
+          {game.rounds.map((r) => (
+            <Card key={r.n} className="p-3">
+              <h3 className="text-mute mb-2 text-xs font-semibold">
+                第 {r.n} 轮 ·{" "}
+                {r.eliminated
+                  ? `${playerName(game, r.eliminated)} 被淘汰`
+                  : r.outcome === "tie"
+                    ? "两次平票，无人淘汰"
+                    : r.outcome === "abstain"
+                      ? "全员弃票，无人淘汰"
+                      : "未完成"}
+              </h3>
+              <ul className="flex flex-col gap-1 text-sm">
+                {r.descs.map((d, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="text-mute w-20 shrink-0 truncate">
+                      {playerName(game, d.pid)}
+                      {d.tie ? "（补充）" : ""}
+                    </span>
+                    <span className={d.text === null ? "text-mute" : ""}>{d.text ?? "未描述"}</span>
+                  </li>
+                ))}
+              </ul>
+              {r.votes && (
+                <div className="border-line mt-2 border-t pt-2">
+                  <VoteList game={game} votes={r.votes} />
+                </div>
+              )}
+              {r.tie?.votes && (
+                <div className="border-line mt-2 border-t pt-2">
+                  <p className="text-mute mb-1 text-xs">平票重投（{r.tie.candidates.map((id) => playerName(game, id)).join("、")}）</p>
+                  <VoteList game={game} votes={r.tie.votes} />
+                </div>
+              )}
+            </Card>
+          ))}
+
+          <p className="text-mute text-center text-xs">
+            {outOrder.length > 0 && <>出局顺序：{outOrder.map((p) => p.name).join(" → ")} · </>}
+            总耗时 {formatDuration((game.endedAt ?? game.startedAt) - game.startedAt)}
+          </p>
+        </div>
+      </div>
+      <div className="border-line bg-bg pb-safe px-safe shrink-0 border-t pt-2">
+        <div className="mx-auto grid max-w-lg grid-cols-2 gap-2">
+          <Button variant="soft" onClick={onClose}>
+            返回大厅
+          </Button>
+          {me?.seat ? (
+            <Button onClick={() => void playAgain()}>再来一局</Button>
+          ) : (
+            <Button disabled>你在旁观</Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

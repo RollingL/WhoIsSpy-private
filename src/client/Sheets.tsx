@@ -1,0 +1,213 @@
+/** 设置面板：改名、主题、规则、添加到主屏幕说明、版本信息 */
+import { useState, type FormEvent } from "react";
+import { LIMITS } from "../shared/protocol";
+import { errorText } from "./lib/api";
+import { saveNickname, setThemePref, useThemePref, type ThemePref } from "./lib/hooks";
+import type { RoomProps } from "./Room";
+import { Button, Card, Row, Sheet } from "./ui/kit";
+
+declare const __APP_VERSION__: string;
+
+type Page = "main" | "rename" | "rules" | "install";
+
+export function SettingsSheet({
+  conn,
+  view,
+  toast,
+  canLeaveGame,
+  onLeaveGame,
+  onClose,
+}: RoomProps & { canLeaveGame: boolean; onLeaveGame: () => void; onClose: () => void }) {
+  const [page, setPage] = useState<Page>("main");
+  const theme = useThemePref();
+  const me = view.users.find((u) => u.id === view.me)!;
+  const inGame = Boolean(view.game?.active && view.game.players.some((p) => p.id === view.me));
+
+  if (page === "rules") {
+    return (
+      <Sheet title="游戏规则" onClose={onClose}>
+        <Rules />
+      </Sheet>
+    );
+  }
+  if (page === "install") {
+    return (
+      <Sheet title="添加到主屏幕" onClose={onClose}>
+        <Install />
+      </Sheet>
+    );
+  }
+  if (page === "rename") {
+    return (
+      <Sheet title="修改昵称" onClose={onClose}>
+        <Rename
+          current={me.name}
+          onSubmit={async (name) => {
+            const res = await conn.act({ a: "rename", name });
+            if (!res.ok) return errorText(res.err);
+            saveNickname(name);
+            toast("昵称已修改");
+            onClose();
+            return "";
+          }}
+        />
+      </Sheet>
+    );
+  }
+
+  const themes: [ThemePref, string][] = [
+    ["system", "跟随系统"],
+    ["light", "浅色"],
+    ["dark", "深色"],
+  ];
+  return (
+    <Sheet title="设置" onClose={onClose}>
+      <div className="flex flex-col gap-3 pb-2">
+        <Card>
+          <Row label="昵称" value={inGame ? `${me.name}（对局中不能修改）` : me.name} onClick={inGame ? undefined : () => setPage("rename")} />
+          <div className="flex min-h-12 items-center justify-between px-4 text-[15px]">
+            <span>主题</span>
+            <div className="bg-fill flex rounded-lg p-0.5" role="radiogroup" aria-label="主题">
+              {themes.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === value}
+                  onClick={() => setThemePref(value)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium ${theme === value ? "bg-raised shadow-sm" : "text-mute"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Card>
+        <Card>
+          <Row label="游戏规则" onClick={() => setPage("rules")} />
+          <Row label="添加到主屏幕" onClick={() => setPage("install")} />
+          <Row label="版本" value={`v${__APP_VERSION__}`} />
+        </Card>
+        {canLeaveGame && (
+          <Button variant="danger" onClick={onLeaveGame}>
+            退出本局游戏
+          </Button>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+function Rename({ current, onSubmit }: { current: string; onSubmit: (name: string) => Promise<string> }) {
+  const [name, setName] = useState(current);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(await onSubmit(name));
+    setBusy(false);
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 pb-2">
+      <input
+        className="bg-card focus:ring-accent h-12 w-full rounded-xl px-4 outline-none focus:ring-2"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={LIMITS.nameMax * 2}
+        autoFocus
+        autoCapitalize="off"
+        autoCorrect="off"
+        aria-label="新昵称"
+      />
+      <p role="alert" className="text-accent min-h-5 text-sm">
+        {error}
+      </p>
+      <Button type="submit" disabled={busy || !name.trim() || name.trim() === current}>
+        保存
+      </Button>
+    </form>
+  );
+}
+
+function Rules() {
+  const sections: [string, string[]][] = [
+    [
+      "基本玩法",
+      [
+        "每局 3～8 人。大多数人是「平民」，拿到同一个词；少数人是「卧底」，拿到一个相近但不同的词。",
+        "你只知道自己的词，不知道自己是平民还是卧底——要靠别人的描述来判断。",
+        "3～6 人局有 1 名卧底，7～8 人局有 2 名卧底。",
+      ],
+    ],
+    [
+      "一轮的流程",
+      [
+        "轮流描述：按顺序每人用一句话（最多 100 字）描述自己的词，限时 60 秒，超时跳过。别说得太直白，也别让同伴认不出你。",
+        "自由讨论：存活玩家文字聊天 3 分钟，所有人点「结束讨论」可提前投票。",
+        "投票：每人投一票选出心中的卧底，限时 30 秒，可以弃票，不能投自己。得票最多的人被淘汰并公开身份。",
+      ],
+    ],
+    [
+      "平票怎么办",
+      [
+        "第一次平票：平票玩家各补充一次描述，然后所有人只能在他们之中重新投票。",
+        "再次平票或全员弃票：本轮无人淘汰，直接进入下一轮。",
+        "连续 3 轮无人淘汰：本局平局。",
+      ],
+    ],
+    [
+      "胜负",
+      [
+        "平民获胜：所有卧底都被淘汰。",
+        "卧底获胜：3 人局中剩下 1 卧底对 1 平民；4 人以上的局中平民只剩 2 人或更少；或 5 轮投票后仍有卧底存活。",
+      ],
+    ],
+    [
+      "其他",
+      [
+        "没有房主：所有入座玩家都点「准备」后，5 秒倒计时自动开始。其他人都准备好后，迟迟不准备的玩家会在 60 秒后转为旁观。",
+        "游戏开始后进来的人只能旁观。旁观者和被淘汰的玩家在单独的旁观频道聊天，存活玩家看不到。",
+        "掉线后有 2 分钟时间重新连接，期间计时不会暂停。中途主动退出视为放弃，不能再加入本局。",
+      ],
+    ],
+  ];
+  return (
+    <div className="flex flex-col gap-4 pb-2 text-[15px] leading-relaxed">
+      {sections.map(([title, items]) => (
+        <section key={title}>
+          <h3 className="mb-1 font-semibold">{title}</h3>
+          <ul className="text-mute flex list-disc flex-col gap-1 pl-5">
+            {items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Install() {
+  return (
+    <div className="text-mute flex flex-col gap-4 pb-2 text-[15px] leading-relaxed">
+      <section>
+        <h3 className="text-ink mb-1 font-semibold">iPhone / iPad（Safari）</h3>
+        <ol className="flex list-decimal flex-col gap-1 pl-5">
+          <li>用 Safari 打开本页面（微信等 App 内置浏览器不支持）。</li>
+          <li>点击底部工具栏的「分享」按钮（方框加向上箭头）。</li>
+          <li>向下滑动，选择「添加到主屏幕」，再点「添加」。</li>
+          <li>之后从主屏幕图标打开，就是全屏的 App 体验。</li>
+        </ol>
+      </section>
+      <section>
+        <h3 className="text-ink mb-1 font-semibold">Android（Chrome）</h3>
+        <ol className="flex list-decimal flex-col gap-1 pl-5">
+          <li>用 Chrome 打开本页面。</li>
+          <li>点击右上角「⋮」菜单，选择「安装应用」或「添加到主屏幕」。</li>
+        </ol>
+      </section>
+      <p className="text-xs">锁屏或切到其他 App 时连接会暂时断开，回来后会自动重连并恢复对局。</p>
+    </div>
+  );
+}

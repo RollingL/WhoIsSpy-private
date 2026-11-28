@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ChatMessage, GameView, RoomView } from "../shared/protocol";
+import { MAX_PLAYERS, type ChatMessage, type GameView, type RoomView } from "../shared/protocol";
 import { Chat } from "./Chat";
 import { errorText } from "./lib/api";
 import type { RoomConnection, Snapshot } from "./lib/connection";
@@ -180,14 +180,14 @@ function Players({ view }: { view: RoomView }) {
     <section className={`bg-card kbd-hide shrink-0 rounded-2xl px-3 py-2.5 ${voting && game ? "short-hide" : ""}`} aria-label="玩家列表">
       <div className="text-mute mb-1.5 flex items-center justify-between text-xs">
         <span data-testid="counts">
-          在线 {view.users.filter((u) => u.online).length} · 参与 {game ? game.players.length : seated.length}/8 · 旁观 {watchers.length}
+          在线 {view.users.filter((u) => u.online).length} · 参与 {game ? game.players.length : seated.length}/{MAX_PLAYERS} · 旁观 {watchers.length}
         </span>
         {game && <span>存活 {game.players.filter((p) => p.alive).length}</span>}
       </div>
       {tiles.length === 0 ? (
         <p className="text-mute py-2 text-center text-sm">还没有人入座，点击下方「加入游戏」</p>
       ) : (
-        <ul className="grid grid-cols-4 gap-x-1.5 gap-y-2" data-testid="players">
+        <ul className={`grid gap-x-1.5 gap-y-2 ${tiles.length > 8 ? "grid-cols-6" : "grid-cols-4"}`} data-testid="players">
           {tiles.map((t) => (
             <li
               key={t.id}

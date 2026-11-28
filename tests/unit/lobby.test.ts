@@ -54,12 +54,12 @@ describe("座位与准备", () => {
     expect(room.state.users.p1).toMatchObject({ seat: false, ready: false });
   });
 
-  it("最多 8 人参赛，第 9 人只能旁观", () => {
-    const room = lobby(9);
-    for (let i = 1; i <= 8; i++) expect(room.act(`p${i}`, { a: "join" }).ok).toBe(true);
-    expect(room.act("p9", { a: "join" })).toEqual({ ok: false, err: "full" });
+  it("最多 12 人参赛，第 13 人只能旁观", () => {
+    const room = lobby(13);
+    for (let i = 1; i <= 12; i++) expect(room.act(`p${i}`, { a: "join" }).ok).toBe(true);
+    expect(room.act("p13", { a: "join" })).toEqual({ ok: false, err: "full" });
     room.act("p1", { a: "leave" });
-    expect(room.act("p9", { a: "join" }).ok).toBe(true);
+    expect(room.act("p13", { a: "join" }).ok).toBe(true);
   });
 });
 

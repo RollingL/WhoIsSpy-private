@@ -4,9 +4,12 @@ import {
   AVATAR_COLORS,
   AVATAR_EMOJIS,
   formatDuration,
+  GAME_MODES,
   GAME_OPTIONS,
   LIMITS,
+  MODE_KEYS,
   OPTION_KEYS,
+  type Action,
   type AvatarChoice,
   type GameSettings,
   type OptionKey,
@@ -217,12 +220,13 @@ function GameOptions({ conn, view, toast }: Pick<RoomProps, "conn" | "view" | "t
   else if (!open) hint = "对局中不能修改";
   else hint = "加入游戏（入座）后才能修改";
 
-  const set = async (key: OptionKey, value: number) => {
+  const send = async (action: Action) => {
     setBusy(true);
-    const res = await conn.act({ a: "set_option", key, value });
+    const res = await conn.act(action);
     setBusy(false);
     if (!res.ok) toast(errorText(res.err));
   };
+  const set = (key: OptionKey, value: number) => send({ a: "set_option", key, value });
 
   return (
     <Card className="px-4 py-3">
@@ -231,6 +235,30 @@ function GameOptions({ conn, view, toast }: Pick<RoomProps, "conn" | "view" | "t
         <span className="text-mute text-right text-xs" data-testid="options-hint">
           {hint}
         </span>
+      </div>
+      <div className="mt-3">
+        <p className="text-mute mb-1.5 text-xs">玩法</p>
+        <div className="bg-fill flex rounded-lg p-0.5" role="radiogroup" aria-label="玩法">
+          {MODE_KEYS.map((mode) => {
+            const on = view.mode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={!canEdit || busy}
+                onClick={() => void send({ a: "set_mode", mode })}
+                className={`min-h-9 flex-1 rounded-md px-1 text-[13px] font-medium ${on ? "bg-raised shadow-sm" : "text-mute"} ${canEdit ? "" : "opacity-60"}`}
+              >
+                {GAME_MODES[mode].label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-mute mt-1.5 text-xs leading-relaxed" data-testid="mode-desc">
+          {GAME_MODES[view.mode].desc}
+        </p>
       </div>
       {OPTION_KEYS.map((key) => (
         <div key={key} className="mt-3">
@@ -296,9 +324,9 @@ function Rules({ settings }: { settings: GameSettings }) {
     [
       "基本玩法",
       [
-        "每局 3～8 人。大多数人是「平民」，拿到同一个词；少数人是「卧底」，拿到一个相近但不同的词。",
+        "每局 3～12 人。大多数人是「平民」，拿到同一个词；少数人是「卧底」，拿到一个相近但不同的词。",
         "你只知道自己的词，不知道自己是平民还是卧底——要靠别人的描述来判断。",
-        "3～6 人局有 1 名卧底，7～8 人局有 2 名卧底。",
+        "3～6 人局有 1 名卧底，7～10 人局有 2 名卧底，11～12 人局有 3 名卧底。",
       ],
     ],
     [
@@ -321,7 +349,15 @@ function Rules({ settings }: { settings: GameSettings }) {
       "胜负",
       [
         "平民获胜：所有卧底都被淘汰。",
-        "卧底获胜：3 人局中剩下 1 卧底对 1 平民；4 人以上的局中平民只剩 2 人或更少；或 5 轮投票后仍有卧底存活。",
+        "卧底获胜：3 人局中剩下 1 卧底对 1 平民；4 人以上的局中平民只剩 2 人或更少；或投票轮数用完后仍有卧底存活（8 人及以下最多 5 轮；9 人以上是「人数 − 3」轮）。",
+      ],
+    ],
+    [
+      "白板与随机模式（在「设置」里选）",
+      [
+        "白板模式：6 人及以上时，有玩家是「白板」，拿不到词语，要靠听别人的描述蒙混过关。白板和卧底是一伙的：平民要把卧底和白板都找出来才算赢。",
+        "带白板时卧底只有 1 名：6～10 人局是 1 卧底 1 白板，11～12 人局是 1 卧底 2 白板，其余都是平民。不足 6 人时按经典玩法进行。",
+        "随机模式：每局随机抽一种配置，开局时不公布，结束后才揭晓——可能是经典玩法，可能带白板（6 人及以上），也可能是「平民都没有词，只有卧底有词」。所以没拿到词的人，不确定自己是白板还是平民；拿到词的人，也不确定自己是不是卧底。",
       ],
     ],
     [

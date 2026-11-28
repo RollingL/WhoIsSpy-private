@@ -4,7 +4,13 @@
  */
 import type { GameView, PlayerView, RoomView } from "../shared/protocol";
 import type { Engine } from "./engine";
+import type { Role } from "../shared/protocol";
 import type { Game } from "./types";
+
+/** 某个身份拿到的词语；空字符串表示没有词（白板，或「平民无词」配置下的平民） */
+export function wordFor(g: Game, role: Role): string {
+  return role === "blank" ? "" : g.words[role];
+}
 
 export function viewFor(engine: Engine, uid: string): RoomView {
   const { s } = engine;
@@ -15,6 +21,7 @@ export function viewFor(engine: Engine, uid: string): RoomView {
     kickAt: s.kickAt,
     me: uid,
     settings: engine.settings(),
+    mode: engine.mode(),
     users: Object.values(s.users).map(({ id, name, avatar, seat, ready, online }) => ({
       id,
       name,
@@ -48,7 +55,10 @@ function gameView(g: Game, uid: string): GameView {
     endedAt: g.endedAt,
     players,
     queue: g.queue,
-    myWord: me ? g.words[me.role] : null,
+    mode: g.mode ?? "classic",
+    // 随机模式下，实际抽到哪种配置要等结束后才公开
+    ...(over || g.mode !== "random" ? { variant: g.variant ?? "classic" } : {}),
+    myWord: me ? wordFor(g, me.role) : null,
     confirmed: g.confirms,
     voted: Object.keys(g.ballots),
     candidates: g.rounds[g.rounds.length - 1]?.tie?.candidates ?? null,

@@ -15,8 +15,14 @@ export type Phase =
   | "ROUND_RESULT"
   | "GAME_RESULT";
 
-export type Role = "civilian" | "undercover";
-export type Winner = Role | "draw" | "aborted";
+/** 白板：没有词语，与卧底同属卧底阵营 */
+export type Role = "civilian" | "undercover" | "blank";
+/** 获胜方按阵营算：卧底阵营（undercover）包含卧底与白板 */
+export type Winner = "civilian" | "undercover" | "draw" | "aborted";
+/** 玩法模式（大厅里选择） */
+export type GameMode = "classic" | "blank" | "random";
+/** 一局实际采用的身份配置：经典 / 带白板 / 平民无词（只有卧底有词） */
+export type Variant = "classic" | "blank" | "noword";
 export type OutReason = "voted" | "quit" | "offline";
 export type EndReason =
   | "undercover_out" // 卧底全部出局
@@ -25,6 +31,9 @@ export type EndReason =
   | "no_elimination" // 连续多轮无人淘汰
   | "no_players"; // 所有玩家失去参赛资格
 export type Channel = "public" | "spectator";
+
+export const MIN_PLAYERS = 3;
+export const MAX_PLAYERS = 12;
 
 export const LIMITS = {
   nameMax: 12,
@@ -46,6 +55,27 @@ export const GAME_OPTIONS: Readonly<Record<OptionKey, { label: string; choices: 
   vote: { label: "投票时间", choices: [15, 30, 45, 60] },
 };
 export const OPTION_KEYS = Object.keys(GAME_OPTIONS) as OptionKey[];
+
+export const GAME_MODES: Readonly<Record<GameMode, { label: string; desc: string }>> = {
+  classic: { label: "经典", desc: "只有平民和卧底。" },
+  blank: {
+    label: "白板",
+    desc: "6 人及以上时加入白板（11、12 人局有 2 名）：没有词语，和卧底是一伙的；卧底只有 1 名。不足 6 人时按经典玩法进行。",
+  },
+  random: {
+    label: "随机",
+    desc: "每局随机抽一种配置，而且不公布：经典、带白板（6 人及以上）、或「平民都没有词，只有卧底有词」。",
+  },
+};
+export const MODE_KEYS = Object.keys(GAME_MODES) as GameMode[];
+/** 出现白板所需的最少人数 */
+export const BLANK_MIN_PLAYERS = 6;
+
+export const VARIANT_LABEL: Readonly<Record<Variant, string>> = {
+  classic: "平民 + 卧底",
+  blank: "平民 + 卧底 + 白板",
+  noword: "平民没有词，只有卧底有词",
+};
 
 /** 当前生效的设置（单位：秒） */
 export type GameSettings = Record<OptionKey, number>;
@@ -143,7 +173,11 @@ export interface GameView {
   players: PlayerView[];
   /** 当前待发言队列，第一个是当前发言人 */
   queue: string[];
-  /** 自己的词语（仅本局参赛者可见） */
+  /** 本局开始时选的玩法模式 */
+  mode: GameMode;
+  /** 本局实际的身份配置；随机模式下对局结束后才公开 */
+  variant?: Variant;
+  /** 自己的词语（仅本局参赛者可见）：空字符串表示没有拿到词语，null 表示不是参赛者 */
   myWord: string | null;
   /** 已确认（看词 / 结束讨论）的玩家 */
   confirmed: string[];
@@ -174,6 +208,8 @@ export interface RoomView {
   users: UserView[];
   /** 当前生效的游戏设置 */
   settings: GameSettings;
+  /** 下一局的玩法模式 */
+  mode: GameMode;
   /** 我当前可以发言的频道；null 表示禁言 */
   chat: Channel | null;
   game: GameView | null;
@@ -200,6 +236,8 @@ export type Action =
   | { a: "chat"; text: string }
   /** 更换自己的头像（随时可以换） */
   | { a: "set_avatar"; emoji: number | null; color: number | null }
+  /** 切换玩法模式（权限同 set_option） */
+  | { a: "set_mode"; mode: GameMode }
   /** 修改一项游戏设置（仅入座玩家、仅大厅或结算阶段） */
   | { a: "set_option"; key: OptionKey; value: number }
   // 以下为对局内操作，必须携带 g（对局 ID）与 seq（状态序号）

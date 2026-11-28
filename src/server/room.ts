@@ -23,6 +23,7 @@ import {
   type Channel,
   type ChatMessage,
   type ErrorCode,
+  type GameMode,
   type OptionKey,
   type ServerMessage,
   type SessionInfo,
@@ -486,6 +487,7 @@ function parseClientMessage(raw: string): { id: string; action: Action } | null 
   else if (a === "ready" && typeof m.on === "boolean") action = { a, on: m.on };
   else if (a === "rename" && str(m.name)) action = { a, name: m.name };
   else if (a === "chat" && str(m.text)) action = { a, text: m.text };
+  else if (a === "set_mode" && str(m.mode)) action = { a, mode: m.mode as GameMode };
   else if (a === "set_avatar") {
     const avatar = normalizeAvatar(m);
     if (avatar) action = { a, ...avatar };

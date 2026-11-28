@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { composer, expect, phase, say, startGame, test, wordOf } from "./fixtures";
 
 test("完整对局：进入、准备、看词、描述、讨论、投票、结算、再来一局 @smoke", async ({ join }) => {
@@ -7,7 +8,7 @@ test("完整对局：进入、准备、看词、描述、讨论、投票、结�
   const [a, b, c, d] = pages as [typeof watcher, typeof watcher, typeof watcher, typeof watcher];
 
   // 人数统计与旁观者列表
-  await expect(a.getByTestId("counts")).toHaveText("在线 5 · 参与 4/8 · 旁观 1");
+  await expect(a.getByTestId("counts")).toHaveText("在线 5 · 参与 4/12 · 旁观 1");
   await expect(a.getByTestId("watchers")).toContainText("观众");
 
   // 每人看到自己的词：恰好两种词，3 人相同（平民）1 人不同（卧底）；旁观者没有词语卡片
@@ -130,6 +131,41 @@ test("对局中主动退出需要二次确认，退出后转为旁观且对局�
   await expect(pages[1]!.getByTestId("result")).toBeVisible();
   await expect(pages[1]!.getByTestId("result")).toContainText(/退出或掉线/);
   await expect(pages[1]!.getByTestId("result")).toContainText("主动退出");
+});
+
+test("白板模式：在设置里切换玩法，6 人局里有一名白板拿不到词；结算页公开白板身份", async ({ join }) => {
+  const names = ["甲", "乙", "丙", "丁", "戊", "己"];
+  const pages: Page[] = [];
+  for (const n of names) pages.push(await join(n));
+  for (const p of pages) await p.getByRole("button", { name: "加入游戏" }).click();
+  const [a, b] = pages as [Page, Page];
+  await expect(b.getByTestId("mode")).toHaveText("经典模式");
+
+  await a.getByRole("button", { name: "设置" }).click();
+  await a.getByRole("radiogroup", { name: "玩法" }).getByRole("radio", { name: "白板" }).click();
+  await expect(a.getByTestId("mode-desc")).toContainText("6 人及以上时加入白板");
+  await a.getByRole("button", { name: "关闭" }).last().click();
+  await expect(b.getByTestId("mode")).toHaveText("白板模式");
+  await expect(b.getByTestId("chat-log")).toContainText("甲 把玩法改成了「白板模式」");
+
+  for (const p of pages) await p.getByRole("button", { name: "准备", exact: true }).click();
+  for (const p of pages) await expect(phase(p)).toContainText("查看词语");
+  await expect(a.getByTestId("chat-log")).toContainText("本局 6 人，其中卧底 1 人、白板 1 人");
+
+  // 恰好一个人没有词，并且看到白板的说明
+  const words = await Promise.all(pages.map((p) => p.getByTestId("word").textContent()));
+  expect(words.filter((w) => w === "没有词语")).toHaveLength(1);
+  const blank = pages[words.indexOf("没有词语")]!;
+  await expect(blank.getByTestId("word-note")).toContainText("你是白板");
+  for (const p of pages) if (p !== blank) await expect(p.getByTestId("word-note")).toHaveCount(0);
+
+  // 白板退出：身份公开；对局继续（卧底还在）
+  await blank.getByRole("button", { name: "设置" }).click();
+  await blank.getByRole("button", { name: "退出本局游戏" }).click();
+  await blank.getByRole("button", { name: "退出", exact: true }).click();
+  const other = pages.find((p) => p !== blank)!;
+  await expect(other.getByTestId("chat-log")).toContainText("身份是【白板】");
+  await expect(phase(other)).not.toContainText("游戏结束");
 });
 
 test.describe("平票与超时", () => {

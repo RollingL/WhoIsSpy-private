@@ -1,6 +1,6 @@
 /** 舞台区：随游戏阶段变化的主操作区域。所有阶段都在同一个界面内完成，不做页面跳转。 */
 import { useEffect, useState } from "react";
-import { formatDuration, type Action, type GameView } from "../shared/protocol";
+import { formatDuration, GAME_MODES, MAX_PLAYERS, MIN_PLAYERS, type Action, type GameMode, type GameView } from "../shared/protocol";
 import { errorText } from "./lib/api";
 import { useCountdown } from "./lib/hooks";
 import { playerName, ROLE_LABEL } from "./lib/labels";
@@ -47,7 +47,7 @@ function Lobby({ view, clockOffset, busy, send, onShowResult }: RoomProps & { bu
   let hint: string;
   if (view.phase === "GAME_RESULT") hint = "本局已结束";
   else if (view.phase === "COUNTDOWN") hint = `全员已准备，${start ?? ""} 秒后开始`;
-  else if (seated.length < 3) hint = `还差 ${3 - seated.length} 人入座才能开始（3～8 人）`;
+  else if (seated.length < MIN_PLAYERS) hint = `还差 ${MIN_PLAYERS - seated.length} 人入座才能开始（${MIN_PLAYERS}～${MAX_PLAYERS} 人）`;
   else if (kick !== null) hint = `已准备 ${ready}/${seated.length}，未准备的玩家 ${kick} 秒后转为旁观`;
   else hint = `已准备 ${ready}/${seated.length}，全员准备后自动开始`;
 
@@ -56,8 +56,12 @@ function Lobby({ view, clockOffset, busy, send, onShowResult }: RoomProps & { bu
       <p className={`text-center text-sm ${view.phase === "COUNTDOWN" ? "text-accent font-semibold" : "text-mute"}`} data-testid="hint">
         {hint}
       </p>
-      <p className="text-mute -mt-1.5 text-center text-xs" data-testid="options">
-        描述 {formatDuration(view.settings.describe)} · 讨论 {formatDuration(view.settings.discuss)} · 投票 {formatDuration(view.settings.vote)}
+      <p className="text-mute -mt-1.5 text-center text-xs">
+        <span data-testid="mode">{GAME_MODES[view.mode].label}模式</span>
+        {" · "}
+        <span data-testid="options">
+          描述 {formatDuration(view.settings.describe)} · 讨论 {formatDuration(view.settings.discuss)} · 投票 {formatDuration(view.settings.vote)}
+        </span>
       </p>
       {view.phase === "GAME_RESULT" ? (
         <div className="grid grid-cols-2 gap-2">
@@ -69,8 +73,8 @@ function Lobby({ view, clockOffset, busy, send, onShowResult }: RoomProps & { bu
               再来一局
             </Button>
           ) : (
-            <Button disabled={busy || seated.length >= 8} onClick={() => void send({ a: "join" })}>
-              {seated.length >= 8 ? "座位已满" : "加入下一局"}
+            <Button disabled={busy || seated.length >= MAX_PLAYERS} onClick={() => void send({ a: "join" })}>
+              {seated.length >= MAX_PLAYERS ? "座位已满" : "加入下一局"}
             </Button>
           )}
         </div>
@@ -84,8 +88,8 @@ function Lobby({ view, clockOffset, busy, send, onShowResult }: RoomProps & { bu
           </Button>
         </div>
       ) : (
-        <Button disabled={busy || seated.length >= 8} onClick={() => void send({ a: "join" })}>
-          {seated.length >= 8 ? "座位已满，只能旁观" : "加入游戏"}
+        <Button disabled={busy || seated.length >= MAX_PLAYERS} onClick={() => void send({ a: "join" })}>
+          {seated.length >= MAX_PLAYERS ? "座位已满，只能旁观" : "加入游戏"}
         </Button>
       )}
       {view.game?.result && view.phase !== "GAME_RESULT" && (
@@ -160,7 +164,9 @@ function InGame(props: InGameProps) {
 
   return (
     <div className="flex flex-col gap-2.5">
-      {me && game.myWord && <WordCard word={game.myWord} open={view.phase === "WORD_REVEAL"} out={!me.alive} />}
+      {me && game.myWord !== null && (
+        <WordCard word={game.myWord} mode={game.mode} open={view.phase === "WORD_REVEAL"} out={!me.alive} />
+      )}
       {body}
     </div>
   );
@@ -171,7 +177,7 @@ function Note({ children }: { children: React.ReactNode }) {
 }
 
 /** 私密词语卡片：看词阶段展开显示，之后默认遮住，按住或点击可以重新查看 */
-function WordCard({ word, open, out }: { word: string; open: boolean; out: boolean }) {
+function WordCard({ word, mode, open, out }: { word: string; mode: GameMode; open: boolean; out: boolean }) {
   const [peek, setPeek] = useState(false);
   useEffect(() => {
     if (!peek) return;
@@ -179,11 +185,19 @@ function WordCard({ word, open, out }: { word: string; open: boolean; out: boole
     return () => window.clearTimeout(timer);
   }, [peek]);
   const shown = open || peek;
+  // 没拿到词：白板模式下一定是白板；随机模式下也可能是「平民都没有词」的那种配置
+  const text = word || "没有词语";
+  const note = word
+    ? ""
+    : mode === "random"
+      ? "你没拿到词：可能你是白板，也可能这局平民都没有词。听别人怎么说，别露馅"
+      : "你是白板，和卧底一伙。听别人怎么描述，装作自己也有词";
   return (
+    <>
     <button
       type="button"
       onClick={() => setPeek((v) => !v)}
-      aria-label={shown ? `我的词语：${word}` : "点击查看我的词语"}
+      aria-label={shown ? `我的词语：${text}` : "点击查看我的词语"}
       data-testid="word-card"
       className={`bg-fill flex w-full items-center justify-between rounded-xl px-4 text-left ${open ? "py-5" : "py-2.5"}`}
     >
@@ -192,9 +206,15 @@ function WordCard({ word, open, out }: { word: string; open: boolean; out: boole
         {!open && <span className="ml-1.5 opacity-70">{shown ? "点击隐藏" : "点击查看"}</span>}
       </span>
       <span className={`font-bold tracking-wide ${open ? "text-[28px]" : "text-lg"}`} data-testid="word">
-        {shown ? word : "••••"}
+        {shown ? text : "••••"}
       </span>
     </button>
+    {note && shown && (
+      <p className="text-mute -mt-1 px-1 text-center text-xs" data-testid="word-note">
+        {note}
+      </p>
+    )}
+    </>
   );
 }
 
@@ -264,7 +284,7 @@ function RoundResult({ game }: { game: GameView }) {
         {out ? (
           <>
             {out.name} 被淘汰，身份是
-            <span className={out.role === "undercover" ? "text-accent" : "text-good"}>【{out.role ? ROLE_LABEL[out.role] : ""}】</span>
+            <span className={out.role === "civilian" ? "text-good" : "text-accent"}>【{out.role ? ROLE_LABEL[out.role] : ""}】</span>
           </>
         ) : rec.outcome === "tie" ? (
           "再次平票，本轮无人淘汰"

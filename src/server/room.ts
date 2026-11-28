@@ -16,8 +16,10 @@ import { viewFor } from "../game/view";
 import {
   CLOSE,
   LIMITS,
+  normalizeAvatar,
   normalizeName,
   type Action,
+  type AvatarChoice,
   type Channel,
   type ChatMessage,
   type ErrorCode,
@@ -38,6 +40,7 @@ const MAX_PASSCODE_FAILS_PER_MIN = 20;
 interface Session {
   uid: string;
   name: string;
+  avatar: AvatarChoice | null;
   token: string;
 }
 interface Bucket {
@@ -69,6 +72,12 @@ export class GameRoom extends DurableObject<Env> {
         id INTEGER PRIMARY KEY AUTOINCREMENT, ch TEXT NOT NULL, kind TEXT NOT NULL,
         uid TEXT, name TEXT, text TEXT NOT NULL, ts INTEGER NOT NULL, rid TEXT);
     `);
+    // 旧版本建的 sessions 表没有头像列：补上（已经有这一列时会报错，忽略即可）
+    try {
+      this.sql.exec("ALTER TABLE sessions ADD COLUMN avatar TEXT");
+    } catch {
+      /* 列已存在 */
+    }
     const saved = this.sql.exec("SELECT v FROM kv WHERE k = 'room'").toArray()[0];
     this.state = saved ? (JSON.parse(saved.v as string) as RoomState) : newRoomState();
     this.savedJson = stableJson(this.state);
@@ -174,13 +183,13 @@ export class GameRoom extends DurableObject<Env> {
     const token = parseCookie(request.headers.get("Cookie"), COOKIE);
     if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
     const hash = await sha256(token);
-    const row = this.sql.exec("SELECT uid, name, auth, seen FROM sessions WHERE hash = ?", hash).toArray()[0];
+    const row = this.sql.exec("SELECT uid, name, auth, seen, avatar FROM sessions WHERE hash = ?", hash).toArray()[0];
     if (!row) return null;
     if (row.auth !== (await this.currentAuthTag()) || Date.now() - (row.seen as number) > SESSION_TTL_MS) {
       this.sql.exec("DELETE FROM sessions WHERE hash = ?", hash);
       return null;
     }
-    return { uid: row.uid as string, name: row.name as string, token };
+    return { uid: row.uid as string, name: row.name as string, avatar: parseAvatar(row.avatar), token };
   }
 
   private pruneSessions(): void {
@@ -211,7 +220,7 @@ export class GameRoom extends DurableObject<Env> {
 
     if (!session) return refuse(CLOSE.unauthorized, "unauthorized");
     const { uid } = session;
-    const res = this.apply((e) => e.connect(uid, session.name, Date.now()), () => {
+    const res = this.apply((e) => e.connect(uid, session.name, Date.now(), session.avatar), () => {
       this.ctx.acceptWebSocket(server, [uid]);
       server.serializeAttachment({ uid });
     });
@@ -246,6 +255,11 @@ export class GameRoom extends DurableObject<Env> {
     const res = this.apply((e) => e.act(uid, action, Date.now()), undefined, id);
     if (!res.ok) return reject(res.err);
     if (action.a === "rename") this.sql.exec("UPDATE sessions SET name = ? WHERE uid = ?", this.state.users[uid]!.name, uid);
+    if (action.a === "set_avatar") {
+      // 头像跟着会话保存：玩家离开房间一段时间后再回来，头像还在
+      const avatar = this.state.users[uid]!.avatar;
+      this.sql.exec("UPDATE sessions SET avatar = ? WHERE uid = ?", avatar ? JSON.stringify(avatar) : null, uid);
+    }
     send(ws, { t: "ack", id, ok: true });
   }
 
@@ -418,6 +432,15 @@ function readTimings(env: Env): Timings {
   }
 }
 
+function parseAvatar(raw: SqlStorageValue | undefined): AvatarChoice | null {
+  if (typeof raw !== "string") return null;
+  try {
+    return normalizeAvatar(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
 function randomHex(bytes: number): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -463,7 +486,10 @@ function parseClientMessage(raw: string): { id: string; action: Action } | null 
   else if (a === "ready" && typeof m.on === "boolean") action = { a, on: m.on };
   else if (a === "rename" && str(m.name)) action = { a, name: m.name };
   else if (a === "chat" && str(m.text)) action = { a, text: m.text };
-  else if (a === "set_option" && str(m.key) && Number.isInteger(m.value)) {
+  else if (a === "set_avatar") {
+    const avatar = normalizeAvatar(m);
+    if (avatar) action = { a, ...avatar };
+  } else if (a === "set_option" && str(m.key) && Number.isInteger(m.value)) {
     action = { a, key: m.key as OptionKey, value: m.value as number };
   }
   else if ((a === "confirm_word" || a === "end_discussion") && inGame) action = { a, g, seq };

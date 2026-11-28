@@ -1,5 +1,6 @@
 /** 基础 UI 组件：按钮、底部面板、头像等 */
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { AVATAR_COLORS, AVATAR_EMOJIS, type AvatarChoice } from "../../shared/protocol";
 
 type Variant = "primary" | "soft" | "plain" | "danger";
 
@@ -78,18 +79,41 @@ export function Confirm({
   );
 }
 
-const AVATAR_COLORS = ["#c2553f", "#b7791f", "#3f8f5f", "#2f7f8f", "#3b6fb5", "#6b5bb5", "#a04f9a", "#8a6f4d"];
+/** 房间里每个人自选的头像（用户 ID → 选择）。由 Room 提供，Avatar 组件按 ID 自己查，调用处不用关心 */
+export const AvatarContext = createContext<ReadonlyMap<string, AvatarChoice>>(new Map());
 
-export function Avatar({ id, name, size = 36, dim = false }: { id: string; name: string; size?: number; dim?: boolean }) {
+/** 没选底色时，按用户 ID 固定分配一个颜色 */
+export function autoColor(id: string): string {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[hash % 8]!;
+}
+
+export function Avatar({
+  id,
+  name,
+  size = 36,
+  dim = false,
+  choice,
+}: {
+  id: string;
+  name: string;
+  size?: number;
+  dim?: boolean;
+  /** 直接指定头像（预览用）；不传则按 ID 查房间里的选择 */
+  choice?: AvatarChoice | null;
+}) {
+  const chosen = useContext(AvatarContext).get(id);
+  const avatar = choice === undefined ? chosen : choice;
+  const emoji = avatar?.emoji != null ? AVATAR_EMOJIS[avatar.emoji] : undefined;
+  const color = avatar?.color != null ? AVATAR_COLORS[avatar.color] : undefined;
   return (
     <span
       aria-hidden
       className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${dim ? "opacity-35 grayscale" : ""}`}
-      style={{ width: size, height: size, fontSize: size * 0.44, background: AVATAR_COLORS[hash % AVATAR_COLORS.length] }}
+      style={{ width: size, height: size, fontSize: size * (emoji ? 0.58 : 0.44), lineHeight: 1, background: color ?? autoColor(id) }}
     >
-      {Array.from(name)[0]}
+      {emoji ?? Array.from(name)[0]}
     </span>
   );
 }

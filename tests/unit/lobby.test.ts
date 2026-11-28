@@ -173,3 +173,82 @@ describe("房间空闲清理", () => {
     expect(e.nextDeadline()).toBeNull();
   });
 });
+
+describe("游戏设置", () => {
+  it("默认使用配置里的时长", () => {
+    const room = lobby(1);
+    expect(room.view("p1").settings).toEqual({ describe: 60, discuss: 180, vote: 30 });
+  });
+
+  it("入座玩家可以在大厅修改，所有人可见并有系统提示", () => {
+    const room = lobby(2);
+    room.act("p1", { a: "join" });
+    expect(room.act("p1", { a: "set_option", key: "describe", value: 90 })).toEqual({ ok: true });
+    expect(room.view("p2").settings).toEqual({ describe: 90, discuss: 180, vote: 30 });
+    expect(room.chat.at(-1)).toMatchObject({ kind: "system", ch: "public", text: "p1 把描述时间改成了 90 秒" });
+    // 改成当前值：成功但不重复提示
+    const count = room.chat.length;
+    expect(room.act("p1", { a: "set_option", key: "describe", value: 90 })).toEqual({ ok: true });
+    expect(room.chat.length).toBe(count);
+    room.act("p1", { a: "set_option", key: "discuss", value: 300 });
+    expect(room.chat.at(-1)!.text).toBe("p1 把讨论时间改成了 5 分钟");
+  });
+
+  it("旁观者不能改；不在可选值里的数值与未知项被拒绝", () => {
+    const room = lobby(2);
+    room.act("p1", { a: "join" });
+    expect(room.act("p2", { a: "set_option", key: "vote", value: 15 })).toEqual({ ok: false, err: "not_allowed" });
+    expect(room.act("p1", { a: "set_option", key: "vote", value: 1 })).toEqual({ ok: false, err: "bad_request" });
+    expect(room.act("p1", { a: "set_option", key: "vote", value: 15.5 })).toEqual({ ok: false, err: "bad_request" });
+    for (const key of ["countdown", "toString", "__proto__"]) {
+      expect(room.act("p1", { a: "set_option", key, value: 30 } as never)).toEqual({ ok: false, err: "bad_request" });
+    }
+    expect(room.view("p1").settings).toEqual({ describe: 60, discuss: 180, vote: 30 });
+  });
+
+  it("倒计时与对局中不能改，结算阶段可以改", () => {
+    const room = lobby(3);
+    for (const id of ["p1", "p2", "p3"]) room.act(id, { a: "join" });
+    for (const id of ["p1", "p2", "p3"]) room.act(id, { a: "ready", on: true });
+    expect(room.phase).toBe("COUNTDOWN");
+    expect(room.act("p1", { a: "set_option", key: "vote", value: 15 })).toEqual({ ok: false, err: "not_allowed" });
+    room.advance(T.countdown);
+    expect(room.phase).toBe("WORD_REVEAL");
+    expect(room.act("p1", { a: "set_option", key: "vote", value: 15 })).toEqual({ ok: false, err: "not_allowed" });
+    room.act("p1", { a: "leave" });
+    room.act("p2", { a: "leave" });
+    expect(room.phase).toBe("GAME_RESULT");
+    expect(room.act("p3", { a: "set_option", key: "vote", value: 15 })).toEqual({ ok: true });
+  });
+
+  it("修改后的时长在下一局生效，并保留到之后的对局", () => {
+    const room = lobby(3);
+    for (const id of ["p1", "p2", "p3"]) room.act(id, { a: "join" });
+    room.act("p1", { a: "set_option", key: "describe", value: 30 });
+    room.act("p1", { a: "set_option", key: "discuss", value: 60 });
+    room.act("p1", { a: "set_option", key: "vote", value: 45 });
+    for (const id of ["p1", "p2", "p3"]) room.act(id, { a: "ready", on: true });
+    room.advance(T.countdown);
+    room.confirmWords();
+    expect(room.phase).toBe("DESCRIBING");
+    expect(room.state.endsAt).toBe(room.now + 30_000);
+    // 每位发言人都重新计时
+    room.g(room.game.queue[0]!, "describe", { text: "第一句" });
+    expect(room.state.endsAt).toBe(room.now + 30_000);
+    room.describeAll();
+    expect(room.phase).toBe("DISCUSSING");
+    expect(room.state.endsAt).toBe(room.now + 60_000);
+    room.endDiscussion();
+    expect(room.phase).toBe("VOTING");
+    expect(room.state.endsAt).toBe(room.now + 45_000);
+  });
+
+  it("旧版本保存的状态里没有设置字段，也能正常读取和修改", () => {
+    const room = lobby(1);
+    delete room.state.settings;
+    expect(room.view("p1").settings).toEqual({ describe: 60, discuss: 180, vote: 30 });
+    room.act("p1", { a: "join" });
+    expect(room.act("p1", { a: "set_option", key: "vote", value: 60 })).toEqual({ ok: true });
+    expect(room.view("p1").settings.vote).toBe(60);
+  });
+});

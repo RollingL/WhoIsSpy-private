@@ -140,9 +140,27 @@ input:focus-visible {
   }
 }
 
-/* 键盘弹出时收起次要区域，把空间留给聊天与输入 */
+/*
+ * 紧凑模式：键盘弹出时收起次要区域，把空间留给聊天与输入，保证输入框不会被挤到键盘后面。
+ * 键盘有两种表现，都要覆盖：
+ *  - iOS：页面高度不变，键盘盖在上面 → 由脚本加 .kbd 类（见 trackViewport）
+ *  - Android 及多数国产浏览器：页面本身被压矮 → 用高度媒体查询
+ */
 .kbd .kbd-hide {
   display: none;
+}
+.kbd .kbd-stage {
+  min-height: 0;
+  max-height: calc(var(--app-h, 100dvh) * 0.4);
+}
+@media (max-height: 540px) {
+  .kbd-hide {
+    display: none;
+  }
+  .kbd-stage {
+    min-height: 0;
+    max-height: calc(var(--app-h, 100dvh) * 0.4);
+  }
 }
 
 /* 矮屏幕（如 iPhone SE）投票时收起玩家列表：投票面板里已经列出了所有人 */

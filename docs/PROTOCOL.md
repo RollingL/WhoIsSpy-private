@@ -76,6 +76,7 @@
 | `rename` | `name` | 改名 |
 | `play_again` | — | 结算页回到大厅 |
 | `chat` | `text` | 发聊天（发到哪个频道由服务端决定） |
+| `set_option` | `key`, `value` | 修改一项游戏设置：`key` 为 `describe` / `discuss` / `vote`，`value` 为秒数，必须是 `GAME_OPTIONS` 里列出的可选值。仅入座玩家、仅大厅或结算阶段；当前生效值在视图的 `settings` 字段里下发 |
 | `confirm_word` | `g`, `seq` | 确认已看词 |
 | `describe` | `g`, `seq`, `text` | 提交描述 |
 | `end_discussion` | `g`, `seq` | 同意结束讨论 |

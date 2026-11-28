@@ -22,10 +22,10 @@ export function NameScreen({ passcode, onDone }: { passcode: boolean; onDone: (n
   };
 
   return (
-    <main className="pt-safe pb-safe px-safe scroll-y flex flex-1 flex-col">
-      <form onSubmit={submit} className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-3 py-8">
+    <main className="pt-safe pb-safe px-safe scroll-y flex min-h-0 flex-1 flex-col">
+      <form onSubmit={submit} className="mx-auto flex w-full max-w-sm my-auto flex-col gap-4 px-3 py-4">
         <div className="mb-4 flex flex-col items-center gap-3">
-          <img src="/icons/icon.svg" alt="" width={84} height={84} className="rounded-[22px] shadow-lg" />
+          <img src="/icons/icon.svg" alt="" width={84} height={84} className="kbd-hide rounded-[22px] shadow-lg" />
           <h1 className="text-[28px] font-bold tracking-tight">谁是卧底</h1>
           <p className="text-mute text-sm">取个昵称，马上和朋友开一局</p>
         </div>
@@ -62,7 +62,7 @@ export function NameScreen({ passcode, onDone }: { passcode: boolean; onDone: (n
           {busy ? "进入中…" : "进入游戏"}
         </Button>
         {isIOS() && !isStandalone() && (
-          <p className="text-mute mt-2 text-center text-xs leading-relaxed">
+          <p className="text-mute kbd-hide mt-2 text-center text-xs leading-relaxed">
             小提示：点击 Safari 底部的「分享」按钮，选择「添加到主屏幕」，就能像 App 一样全屏使用。
           </p>
         )}

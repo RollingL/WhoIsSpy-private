@@ -1,5 +1,5 @@
 /** 服务端内部的完整房间状态（可直接 JSON 序列化持久化）。绝不整体下发给客户端。 */
-import type { EndReason, OutReason, Phase, Role, RoundView, Winner } from "../shared/protocol";
+import type { EndReason, GameSettings, OutReason, Phase, Role, RoundView, Winner } from "../shared/protocol";
 
 export interface User {
   id: string;
@@ -54,8 +54,10 @@ export interface RoomState {
   recent: number[];
   /** 房间变为无人的时间 */
   idleSince: number | null;
+  /** 玩家在大厅里改过的设置（秒）；没改过的项沿用默认时长。旧版本保存的状态里没有这个字段 */
+  settings?: Partial<GameSettings>;
 }
 
 export function newRoomState(): RoomState {
-  return { v: 0, phase: "LOBBY", endsAt: null, kickAt: null, users: {}, game: null, recent: [], idleSince: null };
+  return { v: 0, phase: "LOBBY", endsAt: null, kickAt: null, users: {}, game: null, recent: [], idleSince: null, settings: {} };
 }

@@ -1,6 +1,6 @@
 /** 舞台区：随游戏阶段变化的主操作区域。所有阶段都在同一个界面内完成，不做页面跳转。 */
 import { useEffect, useState } from "react";
-import type { Action, GameView } from "../shared/protocol";
+import { formatDuration, type Action, type GameView } from "../shared/protocol";
 import { errorText } from "./lib/api";
 import { useCountdown } from "./lib/hooks";
 import { playerName, ROLE_LABEL } from "./lib/labels";
@@ -25,7 +25,7 @@ export function Stage(props: RoomProps & { onShowResult: () => void }) {
   const gameAct = (a: GameAct) => send({ a, g: game!.id, seq: game!.seq });
 
   return (
-    <section className="bg-card scroll-y min-h-24 shrink rounded-2xl px-3 py-3" aria-label="当前阶段" data-testid="stage">
+    <section className="bg-card scroll-y kbd-stage min-h-24 shrink rounded-2xl px-3 py-3" aria-label="当前阶段" data-testid="stage">
       {game ? (
         <InGame {...props} game={game} busy={busy} send={send} gameAct={gameAct} />
       ) : (
@@ -55,6 +55,9 @@ function Lobby({ view, clockOffset, busy, send, onShowResult }: RoomProps & { bu
     <div className="flex flex-col gap-2.5">
       <p className={`text-center text-sm ${view.phase === "COUNTDOWN" ? "text-accent font-semibold" : "text-mute"}`} data-testid="hint">
         {hint}
+      </p>
+      <p className="text-mute -mt-1.5 text-center text-xs" data-testid="options">
+        描述 {formatDuration(view.settings.describe)} · 讨论 {formatDuration(view.settings.discuss)} · 投票 {formatDuration(view.settings.vote)}
       </p>
       {view.phase === "GAME_RESULT" ? (
         <div className="grid grid-cols-2 gap-2">

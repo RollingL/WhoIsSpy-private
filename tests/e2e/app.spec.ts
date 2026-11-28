@@ -51,6 +51,54 @@ test("主题切换与规则说明", async ({ join }) => {
   await expect(a.getByRole("dialog", { name: "添加到主屏幕" })).toContainText("分享");
 });
 
+test.describe("游戏设置", () => {
+  // 测试服务默认把各阶段缩短到几秒，这里换回正式时长
+  test.use({ timings: { describe: 60_000, discuss: 180_000, vote: 30_000 } });
+
+  test("游戏设置：入座玩家在大厅修改时长，所有人同步看到；旁观者与对局中不能改", async ({ join }) => {
+    const a = await join("阿设");
+    const b = await join("阿看");
+    const c = await join("阿三");
+    await expect(a.getByTestId("options")).toHaveText("描述 60 秒 · 讨论 3 分钟 · 投票 30 秒");
+
+    // 旁观者：能看到当前设置，但不能改
+    await a.getByRole("button", { name: "设置" }).click();
+    await expect(a.getByTestId("options-hint")).toContainText("入座");
+    const describeA = a.getByRole("radiogroup", { name: "描述时间" });
+    await expect(describeA.getByRole("radio", { name: "60 秒" })).toBeChecked();
+    await expect(describeA.getByRole("radio", { name: "90 秒" })).toBeDisabled();
+    await a.getByRole("button", { name: "关闭" }).last().click();
+
+    // 入座后可以改，其他人立刻看到，并有系统消息
+    await a.getByRole("button", { name: "加入游戏" }).click();
+    await a.getByRole("button", { name: "设置" }).click();
+    await describeA.getByRole("radio", { name: "90 秒" }).click();
+    await expect(describeA.getByRole("radio", { name: "90 秒" })).toBeChecked();
+    await a.getByRole("radiogroup", { name: "讨论时间" }).getByRole("radio", { name: "5 分钟" }).click();
+    await a.getByRole("radiogroup", { name: "投票时间" }).getByRole("radio", { name: "15 秒" }).click();
+    await expect(b.getByTestId("options")).toHaveText("描述 90 秒 · 讨论 5 分钟 · 投票 15 秒");
+    await expect(b.getByTestId("chat-log")).toContainText("阿设 把描述时间改成了 90 秒");
+    // 规则说明里的时间跟着变
+    await b.getByRole("button", { name: "设置" }).click();
+    await b.getByRole("button", { name: "游戏规则" }).click();
+    await expect(b.getByRole("dialog")).toContainText("限时 90 秒");
+    await b.getByRole("button", { name: "关闭" }).last().click();
+    await a.getByRole("button", { name: "关闭" }).last().click();
+
+    // 开局后：描述阶段按新时长计时，对局中不能再改
+    for (const p of [b, c]) await p.getByRole("button", { name: "加入游戏" }).click();
+    for (const p of [a, b, c]) await p.getByRole("button", { name: "准备", exact: true }).click();
+    for (const p of [a, b, c]) await p.getByRole("button", { name: "已查看", exact: true }).click();
+    await expect(phase(a)).toContainText("轮流描述");
+    const left = Number((await a.getByRole("timer").textContent())!.replace("s", ""));
+    expect(left).toBeGreaterThan(80);
+    expect(left).toBeLessThanOrEqual(90);
+    await a.getByRole("button", { name: "设置" }).click();
+    await expect(a.getByTestId("options-hint")).toHaveText("对局中不能修改");
+    await expect(describeA.getByRole("radio", { name: "60 秒" })).toBeDisabled();
+  });
+});
+
 test("倒计时可取消；座位满 8 人后只能旁观", async ({ join }) => {
   const names = ["一", "二", "三", "四", "五", "六", "七", "八"];
   const pages = [];

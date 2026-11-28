@@ -203,7 +203,7 @@ export class Engine {
     if (!user.seat) return OK;
     user.seat = false;
     user.ready = false;
-    this.removeFromGame(user.id, "quit", now);
+    this.removeFromGame([user.id], "quit", now);
     return OK;
   }
 
@@ -277,12 +277,10 @@ export class Engine {
     const t = this.deps.timings;
 
     // 1. 断线超过宽限时间的用户：移除参赛资格并清理
-    for (const u of Object.values(s.users)) {
-      if (u.offlineAt !== null && now >= u.offlineAt + t.offlineGrace) {
-        delete s.users[u.id];
-        this.removeFromGame(u.id, "offline", now);
-      }
-    }
+    //    同一时刻到期的人一起处理、只判一次胜负：全员同时掉线（如服务重启）应判「终止」而不是某一方获胜
+    const expired = Object.values(s.users).filter((u) => u.offlineAt !== null && now >= u.offlineAt + t.offlineGrace);
+    for (const u of expired) delete s.users[u.id];
+    this.removeFromGame(expired.map((u) => u.id), "offline", now);
 
     // 2. 大厅里迟迟不准备的玩家转为旁观，避免无房主时卡死
     if (s.phase === "LOBBY" && s.kickAt !== null && now >= s.kickAt) {
@@ -592,24 +590,28 @@ export class Engine {
    * 每个外部事件在单线程中完整执行，因此这里本身就是一个安全的状态转换点，
    * 可以立即重新检查胜负，不会打断其他转换。
    */
-  private removeFromGame(uid: string, reason: OutReason, now: number): void {
-    if (!this.isAlive(uid)) return;
+  private removeFromGame(uids: string[], reason: OutReason, now: number): void {
+    const leaving = uids.filter((id) => this.isAlive(id));
+    if (!leaving.length) return;
     const g = this.s.game!;
-    const p = this.player(uid)!;
-    const wasSpeaker = g.queue[0] === uid && (this.s.phase === "DESCRIBING" || this.s.phase === "TIE_DESCRIBING");
-    p.alive = false;
-    p.out = { round: g.round, reason };
-    delete g.ballots[uid];
-    g.confirms = g.confirms.filter((id) => id !== uid);
-    this.system(`${p.name} ${reason === "quit" ? "退出了游戏" : "掉线超时"}，身份是【${ROLE_NAME[p.role]}】`);
+    const describing = this.s.phase === "DESCRIBING" || this.s.phase === "TIE_DESCRIBING";
+    const speaker = describing && leaving.includes(g.queue[0]!) ? g.queue[0]! : null;
+    for (const uid of leaving) {
+      const p = this.player(uid)!;
+      p.alive = false;
+      p.out = { round: g.round, reason };
+      delete g.ballots[uid];
+      this.system(`${p.name} ${reason === "quit" ? "退出了游戏" : "掉线超时"}，身份是【${ROLE_NAME[p.role]}】`);
+    }
+    g.confirms = g.confirms.filter((id) => !leaving.includes(id));
 
     const win = this.checkWin(false);
     if (win) return this.endGame(win.winner, win.reason, true, now);
-    if (wasSpeaker) {
-      this.round.descs.push({ pid: uid, text: null, tie: this.s.phase === "TIE_DESCRIBING" });
+    if (speaker) {
+      this.round.descs.push({ pid: speaker, text: null, tie: this.s.phase === "TIE_DESCRIBING" });
       this.advanceSpeaker(now);
     } else {
-      g.queue = g.queue.filter((id) => id !== uid);
+      g.queue = g.queue.filter((id) => !leaving.includes(id));
     }
   }
 
@@ -621,7 +623,9 @@ export class Engine {
 
   private nameTaken(name: string, exceptUid: string): boolean {
     const key = name.toLowerCase();
-    return Object.values(this.s.users).some((u) => u.id !== exceptUid && u.name.toLowerCase() === key);
+    // 对局进行中，参赛者的名字即使本人已离开也不能被别人占用，防止冒充
+    const players = this.active ? this.s.game!.players : [];
+    return [...Object.values(this.s.users), ...players].some((u) => u.id !== exceptUid && u.name.toLowerCase() === key);
   }
 
   /** 极少数情况下（会话恢复时昵称已被占用）自动加数字后缀 */

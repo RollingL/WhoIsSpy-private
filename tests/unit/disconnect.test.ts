@@ -104,7 +104,7 @@ describe("断线与恢复", () => {
     const room = Room.started(3);
     for (const id of ["p1", "p2", "p3"]) room.disconnect(id);
     room.advance(T.offlineGrace);
-    expect(room.game.result!.winner).not.toBeNull();
+    expect(room.game.result).toEqual({ winner: "aborted", reason: "no_players", forfeit: true });
     expect(room.phase).toBe("GAME_RESULT");
     room.fire();
     expect(room.phase).toBe("LOBBY");
@@ -118,8 +118,8 @@ describe("断线与恢复", () => {
     room.now += T.offlineGrace;
     const e = room.engine();
     e.tick(room.now);
-    // 逐个移除时先触发的阵营条件决定结果；全部移除后不会再有存活玩家
-    expect(room.state.game!.result).not.toBeNull();
+    // 同一时刻到期的人一起移除、只判一次：没有人还在，所以是终止而不是某一方获胜
+    expect(room.state.game!.result!.winner).toBe("aborted");
     expect(room.state.game!.players.some((p) => p.alive && room.state.users[p.id])).toBe(false);
   });
 
@@ -133,6 +133,17 @@ describe("断线与恢复", () => {
     expect(room.state.users[civ]!.seat).toBe(false);
     expect(room.view(civ).game!.myWord).toBe(room.game.words.civilian);
     expect(room.engine().chatChannel(civ)).toBe("spectator");
+  });
+
+  it("对局中已离开玩家的名字不能被别人冒用", () => {
+    const room = Room.started(6);
+    const civ = room.ids_("civilian")[0]!;
+    room.disconnect(civ);
+    room.advance(T.offlineGrace);
+    room.connect("x", "路人");
+    expect(room.act("x", { a: "rename", name: civ })).toEqual({ ok: false, err: "name_taken" });
+    room.connect("y", civ); // 新会话直接用这个名字：自动加后缀
+    expect(room.state.users.y!.name).not.toBe(civ);
   });
 });
 

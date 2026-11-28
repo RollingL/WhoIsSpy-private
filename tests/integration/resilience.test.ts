@@ -32,8 +32,9 @@ describe("断线与重连", () => {
   it("断线超过宽限时间：被取消参赛资格；回来后只能旁观", async () => {
     server = await startServer({ timings: { offlineGrace: 800 } });
     const players = await startGame(server, 6);
-    const gone = players[0]!;
-    const rest = players.slice(1);
+    // 选一名平民掉线（词语与多数人相同）：若掉线的恰好是唯一的卧底，对局会直接结束，就测不到「回来后只能旁观」了
+    const gone = players.find((p) => players.filter((q) => q.game.myWord === p.game.myWord).length > 1)!;
+    const rest = players.filter((p) => p !== gone);
     gone.close();
     await rest[0]!.until((c) => c.game.players.find((p) => p.id === gone.id)?.out?.reason === "offline", "掉线者被移除", 5000);
     expect(rest[0]!.view.users.some((u) => u.id === gone.id)).toBe(false);

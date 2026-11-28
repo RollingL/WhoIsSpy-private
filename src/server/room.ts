@@ -37,6 +37,7 @@ const MAX_PASSCODE_FAILS_PER_MIN = 20;
 interface Session {
   uid: string;
   name: string;
+  token: string;
 }
 interface Bucket {
   all: number;
@@ -108,7 +109,8 @@ export class GameRoom extends DurableObject<Env> {
       name: session ? (this.state.users[session.uid]?.name ?? session.name) : null,
       passcode: Boolean(this.env.ACCESS_PASSCODE),
     };
-    return json(info);
+    // 滑动续期：每次打开应用都把 Cookie 有效期重新延长到 30 天
+    return json(info, 200, session ? { "Set-Cookie": sessionCookie(request, session.token) } : {});
   }
 
   /** 设置昵称：没有会话则创建（签发 Cookie），已有会话则改名 */
@@ -151,9 +153,7 @@ export class GameRoom extends DurableObject<Env> {
       await this.currentAuthTag(),
       Date.now(),
     );
-    const secure = new URL(request.url).protocol === "https:" ? " Secure;" : "";
-    const cookie = `${COOKIE}=${token}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${SESSION_TTL_MS / 1000}`;
-    return json({ name }, 200, { "Set-Cookie": cookie });
+    return json({ name }, 200, { "Set-Cookie": sessionCookie(request, token) });
   }
 
   private nameInUse(name: string, exceptUid: string): boolean {
@@ -179,7 +179,7 @@ export class GameRoom extends DurableObject<Env> {
       this.sql.exec("DELETE FROM sessions WHERE hash = ?", hash);
       return null;
     }
-    return { uid: row.uid as string, name: row.name as string };
+    return { uid: row.uid as string, name: row.name as string, token };
   }
 
   private pruneSessions(): void {
@@ -228,7 +228,7 @@ export class GameRoom extends DurableObject<Env> {
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     const uid = uidOf(ws);
     if (!uid) return;
-    if (typeof raw !== "string" || raw.length > LIMITS.wsMessageBytes) return ws.close(CLOSE.abuse, "message too large");
+    if (typeof raw !== "string" || raw.length > LIMITS.wsMessageMax) return ws.close(CLOSE.abuse, "message too large");
 
     const msg = parseClientMessage(raw);
     if (!msg) return send(ws, { t: "ack", id: "", ok: false, err: "bad_request" });
@@ -374,6 +374,12 @@ export class GameRoom extends DurableObject<Env> {
 }
 
 // ================= 辅助函数 =================
+
+/** HttpOnly：页面脚本读不到；SameSite=Lax + 来源校验：其他网站用不了；生产环境（HTTPS）加 Secure */
+function sessionCookie(request: Request, token: string): string {
+  const secure = new URL(request.url).protocol === "https:" ? " Secure;" : "";
+  return `${COOKIE}=${token}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${SESSION_TTL_MS / 1000}`;
+}
 
 function uidOf(ws: WebSocket): string | null {
   const att = ws.deserializeAttachment() as { uid?: string } | null;

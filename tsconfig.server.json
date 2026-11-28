@@ -1,5 +1,25 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2022"], "types": ["./worker-configuration.d.ts", "node"] },
-  "include": ["src/server", "src/game", "src/shared", "src/word-bank", "tests", "scripts", "*.ts"]
+  "compilerOptions": {
+    "lib": [
+      "ES2022"
+    ],
+    "types": [
+      "./worker-configuration.d.ts",
+      "node"
+    ]
+  },
+  "include": [
+    "src/server",
+    "src/game",
+    "src/shared",
+    "src/word-bank",
+    "tests",
+    "scripts",
+    "*.ts"
+  ],
+  "exclude": [
+    "tests/e2e",
+    "playwright.config.ts"
+  ]
 }

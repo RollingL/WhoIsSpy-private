@@ -1,4 +1,4 @@
-import { composer, expect, phase, playToVoting, say, startGame, test, wordOf } from "./fixtures";
+import { composer, expect, phase, say, startGame, test, wordOf } from "./fixtures";
 
 test("完整对局：进入、准备、看词、描述、讨论、投票、结算、再来一局 @smoke", async ({ join }) => {
   const names = ["小明", "阿强", "莉莉", "大卫"];

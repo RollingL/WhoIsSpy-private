@@ -30,8 +30,8 @@ export const LIMITS = {
   nameMax: 12,
   descMax: 100,
   chatMax: 200,
-  /** 单条 WebSocket 消息的最大字节数 */
-  wsMessageBytes: 2048,
+  /** 单条 WebSocket 消息的最大长度（字符数） */
+  wsMessageMax: 2048,
   chatHistory: 100,
 } as const;
 

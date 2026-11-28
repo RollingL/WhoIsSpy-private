@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"], "types": ["node"] },
+  "include": ["tests/e2e", "tests/integration/server.ts", "src/game/config.ts", "playwright.config.ts"]
+}

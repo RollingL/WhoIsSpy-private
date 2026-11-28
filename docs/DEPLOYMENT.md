@@ -1,8 +1,10 @@
 # Cloudflare 部署指南
 
-> **状态说明：本项目尚未部署到生产环境。** 开发环境里没有 Cloudflare 账户的登录权限，
-> 所以这里只完成了全部部署配置和本地验证。下面的步骤需要你用自己的账户执行一次。
-> 配置文件里没有填写任何账户 ID、域名或凭证。
+> **状态说明：已于 2026-11-28 部署到 <https://whoisspy.arislin.workers.dev>。**
+> 部署方式是 Cloudflare Workers Builds：Cloudflare 关联了 GitHub 仓库，`main` 分支每次有新提交就自动执行
+> `npm run build` 和 `npx wrangler deploy`。**所以日常更新只需要把代码合入 `main`，不需要手动部署。**
+> 构建记录在 Cloudflare 控制台 → Workers & Pages → whoisspy → Deployments / Builds 里查看。
+> 下面第 2 节的手动部署步骤仍然可用（例如想在自己电脑上部署时）。配置文件里没有填写任何账户 ID 或凭证。
 
 ## 1. 你需要准备
 

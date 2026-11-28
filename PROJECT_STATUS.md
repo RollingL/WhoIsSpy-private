@@ -9,7 +9,7 @@
 | 功能开发 | ✅ 全部完成 |
 | 自动化测试 | ✅ 140 项全部通过（单元 95、集成 25、端到端 20） |
 | 最终代码审查 | ✅ 完成，确认的问题已修复（见 [docs/REVIEW_AND_TEST_REPORT.md](docs/REVIEW_AND_TEST_REPORT.md)） |
-| **生产环境部署** | ❌ **尚未部署**（需要你的 Cloudflare 账户，见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)） |
+| **生产环境部署** | ✅ 2026-11-28 已部署：<https://whoisspy.arislin.workers.dev>（Cloudflare 从 GitHub `main` 分支自动构建部署，构建日志显示成功；**线上地址尚未经过真人试玩验证**） |
 | **iPhone 实机验收** | ❌ **尚未进行**（需要真机，见 [docs/IPHONE_CHECKLIST.md](docs/IPHONE_CHECKLIST.md)） |
 | WebKit（Safari 内核）自动化测试 | ❌ 未运行（开发环境只有 Chromium） |
 
@@ -93,5 +93,5 @@ Vite 8 + @cloudflare/vite-plugin、React 19、Tailwind CSS 4、TypeScript 7（�
 
 ## 之后要做的事（需要项目主人操作）
 
-1. 按部署指南部署（三条命令），建议同时设置访问口令。
+1. 用手机打开线上地址试玩一局；建议设置访问口令（见部署指南第 3 节）。
 2. 按实机清单在 iPhone 上验收，把发现的问题反馈回来修。

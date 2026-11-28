@@ -8,8 +8,9 @@
 - 可以「添加到主屏幕」当作 App 使用（PWA），重点适配 iPhone。
 - 运行在 Cloudflare 上：Workers + 一个 SQLite Durable Object，免费套餐即可。
 
-> **当前状态：代码与本地验证已全部完成，生产环境尚未部署。**
-> 部署需要你自己的 Cloudflare 账户登录，步骤见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+> **当前状态：已于 2026-11-28 部署上线：<https://whoisspy.arislin.workers.dev>**
+> 之后 `main` 分支每次更新，Cloudflare 会自动重新构建并部署（Workers Builds）。
+> 线上地址尚未经过真人试玩和 iPhone 实机验收，见 [docs/IPHONE_CHECKLIST.md](docs/IPHONE_CHECKLIST.md)。
 
 ## 快速开始
 

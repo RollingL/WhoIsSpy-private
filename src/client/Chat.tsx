@@ -109,10 +109,10 @@ function Message({ m, mine }: { m: ChatMessage; mine: boolean }) {
   const spectator = m.ch === "spectator";
   return (
     <div className={`my-1.5 flex items-end gap-2 ${mine ? "flex-row-reverse" : ""}`} data-kind={m.kind} data-ch={m.ch}>
-      {!mine && <Avatar id={m.uid ?? ""} name={name} size={28} />}
+      <Avatar id={m.uid ?? ""} name={name} size={28} />
       <div className={`flex max-w-[78%] min-w-0 flex-col ${mine ? "items-end" : "items-start"}`}>
-        <span className="text-mute mb-0.5 flex items-center gap-1.5 px-1 text-[11px]">
-          {!mine && <span className="max-w-32 truncate">{name}</span>}
+        <span className={`text-mute mb-0.5 flex items-center gap-1.5 px-1 text-[11px] ${mine ? "flex-row-reverse" : ""}`}>
+          <span className="max-w-32 truncate">{name}</span>
           {desc && <span className="text-accent font-semibold">描述</span>}
           {spectator && <span className="bg-fill rounded px-1">旁观</span>}
           <time>{formatTime(m.ts)}</time>

@@ -155,6 +155,20 @@ test("聊天：自动滚动、翻看历史时不跳动并提示未读、XSS 内�
   await expect(a.getByText("201/200")).toBeVisible();
 });
 
+test("自己发的消息和别人的一样显示昵称与头像", async ({ join }) => {
+  const a = await join("小明");
+  const b = await join("小红");
+  await say(a, "我说的话");
+  for (const page of [a, b]) {
+    const msg = page.getByTestId("chat-log").locator('[data-kind="user"]').last();
+    await expect(msg).toContainText("小明");
+    await expect(msg).toContainText("我说的话");
+    // 头像显示昵称的第一个字
+    await expect(msg.locator("span[aria-hidden]").first()).toHaveText("小");
+  }
+  await a.screenshot({ path: "/tmp/claude-0/-home-user/80540b9a-6045-510b-b87a-75d650e0a581/scratchpad/own-msg.png" });
+});
+
 test("消息发送失败时有提示，且保留输入内容", async ({ join }) => {
   const a = await join("刷屏侠");
   for (let i = 0; i < 5; i++) await say(a, `快速消息${i}`);

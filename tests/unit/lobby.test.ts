@@ -252,3 +252,38 @@ describe("游戏设置", () => {
     expect(room.view("p1").settings.vote).toBe(60);
   });
 });
+
+describe("头像", () => {
+  it("可以选表情和底色，所有人可见；都选回默认时清除", () => {
+    const room = lobby(2);
+    expect(room.view("p2").users.find((u) => u.id === "p1")).not.toHaveProperty("avatar");
+    expect(room.act("p1", { a: "set_avatar", emoji: 3, color: null })).toEqual({ ok: true });
+    expect(room.view("p2").users.find((u) => u.id === "p1")!.avatar).toEqual({ emoji: 3, color: null });
+    room.act("p1", { a: "set_avatar", emoji: 3, color: 11 });
+    expect(room.view("p2").users.find((u) => u.id === "p1")!.avatar).toEqual({ emoji: 3, color: 11 });
+    room.act("p1", { a: "set_avatar", emoji: null, color: null });
+    expect(room.state.users.p1).not.toHaveProperty("avatar");
+  });
+
+  it("超出范围或格式不对的值被拒绝", () => {
+    const room = lobby(1);
+    for (const bad of [
+      { emoji: 24, color: null },
+      { emoji: -1, color: null },
+      { emoji: 1.5, color: null },
+      { emoji: "🐶", color: null },
+      { emoji: null, color: 12 },
+      { emoji: null },
+    ]) {
+      expect(room.act("p1", { a: "set_avatar", ...bad } as never)).toEqual({ ok: false, err: "bad_request" });
+    }
+    expect(room.state.users.p1).not.toHaveProperty("avatar");
+  });
+
+  it("对局中也可以换；重新进入房间时沿用会话里记住的头像", () => {
+    const room = Room.started(3);
+    expect(room.act("p1", { a: "set_avatar", emoji: 0, color: 0 })).toEqual({ ok: true });
+    room.connect("late", "late", { emoji: 5, color: 2 });
+    expect(room.state.users.late!.avatar).toEqual({ emoji: 5, color: 2 });
+  });
+});

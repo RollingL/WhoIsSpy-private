@@ -55,11 +55,46 @@ export function formatDuration(seconds: number): string {
   return seconds >= 120 && seconds % 60 === 0 ? `${seconds / 60} 分钟` : `${seconds} 秒`;
 }
 
+// ---------- 头像 ----------
+
+/** 可选的头像表情。只能在末尾追加：玩家保存的是下标，改动顺序会让已选的头像变样 */
+export const AVATAR_EMOJIS = [
+  "🐶", "🐱", "🐼", "🦊", "🐯", "🐸", "🐵", "🐰", "🐷", "🐧", "🦁", "🐨",
+  "🐙", "🦄", "🐲", "👻", "🤖", "👽", "🎃", "🍉", "🍔", "⚽", "🎮", "🌟",
+] as const;
+
+/** 可选的头像底色。同样只能在末尾追加 */
+export const AVATAR_COLORS = [
+  "#c2553f", "#b7791f", "#3f8f5f", "#2f7f8f", "#3b6fb5", "#6b5bb5", "#a04f9a", "#8a6f4d",
+  "#d0577c", "#1f9d8a", "#d98324", "#5b6770",
+] as const;
+
+/**
+ * 玩家自选的头像：表情与底色在上面两个列表里的下标。
+ * emoji 为 null 表示显示昵称的第一个字；color 为 null 表示按身份自动分配颜色。
+ */
+export interface AvatarChoice {
+  emoji: number | null;
+  color: number | null;
+}
+
+/** 校验来自客户端或数据库的头像数据；不合法返回 null */
+export function normalizeAvatar(raw: unknown): AvatarChoice | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { emoji, color } = raw as Record<string, unknown>;
+  const index = (v: unknown, size: number): v is number | null =>
+    v === null || (typeof v === "number" && Number.isInteger(v) && v >= 0 && v < size);
+  if (!index(emoji, AVATAR_EMOJIS.length) || !index(color, AVATAR_COLORS.length)) return null;
+  return { emoji, color };
+}
+
 // ---------- 视图（服务端按用户裁剪后下发） ----------
 
 export interface UserView {
   id: string;
   name: string;
+  /** 自选头像；没选过则没有这个字段 */
+  avatar?: AvatarChoice;
   seat: boolean;
   ready: boolean;
   online: boolean;
@@ -163,6 +198,8 @@ export type Action =
   | { a: "rename"; name: string }
   | { a: "play_again" }
   | { a: "chat"; text: string }
+  /** 更换自己的头像（随时可以换） */
+  | { a: "set_avatar"; emoji: number | null; color: number | null }
   /** 修改一项游戏设置（仅入座玩家、仅大厅或结算阶段） */
   | { a: "set_option"; key: OptionKey; value: number }
   // 以下为对局内操作，必须携带 g（对局 ID）与 seq（状态序号）

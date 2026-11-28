@@ -166,7 +166,42 @@ test("自己发的消息和别人的一样显示昵称与头像", async ({ join 
     // 头像显示昵称的第一个字
     await expect(msg.locator("span[aria-hidden]").first()).toHaveText("小");
   }
-  await a.screenshot({ path: "/tmp/claude-0/-home-user/80540b9a-6045-510b-b87a-75d650e0a581/scratchpad/own-msg.png" });
+});
+
+test.describe("头像", () => {
+  // 掉线 1 秒后就被移出房间，用来验证头像是跟着身份保存的
+  test.use({ timings: { offlineGrace: 1000 } });
+
+  test("在设置里挑选表情和底色，其他人立刻看到；离开房间再回来头像还在", async ({ join }) => {
+    const a = await join("小明");
+    const b = await join("小红");
+    await say(a, "换头像之前");
+    const mineOnB = b.getByTestId("chat-log").locator('[data-kind="user"]').last().locator("span[aria-hidden]").first();
+    await expect(mineOnB).toHaveText("小");
+
+    await a.getByRole("button", { name: "设置" }).click();
+    await a.getByRole("button", { name: /^头像/ }).click();
+    await a.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "🦊" }).click();
+    await a.getByRole("radiogroup", { name: "头像底色" }).getByRole("radio", { name: "颜色 5" }).click();
+    await expect(a.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "🦊" })).toBeChecked();
+    await expect(a.getByRole("radiogroup", { name: "头像底色" }).getByRole("radio", { name: "颜色 5" })).toBeChecked();
+    await a.getByRole("button", { name: "关闭" }).last().click();
+
+    // 别人看到的聊天头像马上变了（包括之前发的消息）
+    await expect(mineOnB).toHaveText("🦊");
+    await expect(mineOnB).toHaveCSS("background-color", "rgb(59, 111, 181)");
+    await a.getByRole("button", { name: "加入游戏" }).click();
+    await expect(b.getByTestId("player-小明").locator("span[aria-hidden]").first()).toHaveText("🦊");
+
+    // 离开足够久被移出房间，再回来：头像还在
+    await a.goto("about:blank");
+    await expect(b.getByTestId("player-小明")).toBeHidden();
+    await expect(b.getByTestId("counts")).toHaveText("在线 1 · 参与 0/8 · 旁观 1");
+    await a.goto("/");
+    await expect(a.getByTestId("stage")).toBeVisible();
+    await say(a, "我回来了");
+    await expect(mineOnB).toHaveText("🦊");
+  });
 });
 
 test("消息发送失败时有提示，且保留输入内容", async ({ join }) => {

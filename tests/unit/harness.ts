@@ -2,7 +2,7 @@ import { DEFAULT_TIMINGS, type Timings } from "../../src/game/config";
 import { Engine, type ChatOut, type Result, type WordPair } from "../../src/game/engine";
 import { newRoomState, type RoomState } from "../../src/game/types";
 import { viewFor } from "../../src/game/view";
-import type { Action, Role, RoomView } from "../../src/shared/protocol";
+import type { Action, AvatarChoice, Role, RoomView } from "../../src/shared/protocol";
 
 export const PAIRS: WordPair[] = [
   ["可乐", "雪碧"],
@@ -59,8 +59,8 @@ export class Room {
     });
   }
 
-  connect(uid: string, name = uid): Result {
-    return this.run((e) => e.connect(uid, name, this.now));
+  connect(uid: string, name = uid, avatar: AvatarChoice | null = null): Result {
+    return this.run((e) => e.connect(uid, name, this.now, avatar));
   }
   disconnect(uid: string): void {
     this.run((e) => e.disconnect(uid, this.now));

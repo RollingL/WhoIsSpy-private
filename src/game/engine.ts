@@ -12,9 +12,11 @@ import {
   formatDuration,
   GAME_OPTIONS,
   LIMITS,
+  normalizeAvatar,
   normalizeName,
   normalizeText,
   type Action,
+  type AvatarChoice,
   type Channel,
   type EndReason,
   type ErrorCode,
@@ -140,8 +142,8 @@ export class Engine {
 
   // ================= 连接生命周期 =================
 
-  /** 用户上线（首次进入或重连）。name 为会话中记住的昵称。 */
-  connect(uid: string, name: string, now: number): Result {
+  /** 用户上线（首次进入或重连）。name、avatar 为会话中记住的昵称与头像。 */
+  connect(uid: string, name: string, now: number, avatar: AvatarChoice | null = null): Result {
     const { users } = this.s;
     const existing = users[uid];
     if (existing) {
@@ -151,6 +153,7 @@ export class Engine {
       const online = Object.values(users).filter((u) => u.online).length;
       if (online >= this.deps.maxOnline) return fail("full");
       users[uid] = { id: uid, name: this.freeName(name, uid), seat: false, ready: false, online: true, offlineAt: null };
+      if (avatar) users[uid].avatar = avatar;
     }
     this.settle(now);
     return OK;
@@ -196,6 +199,8 @@ export class Engine {
         return this.playAgain(user);
       case "chat":
         return this.sendChat(user, action.text);
+      case "set_avatar":
+        return this.setAvatar(user, action);
       case "set_option":
         return this.setOption(user, action.key, action.value);
       case "confirm_word":
@@ -248,6 +253,15 @@ export class Engine {
     if (this.s.phase !== "GAME_RESULT") return fail("stale");
     if (!user.seat) return fail("not_allowed");
     this.toLobby();
+    return OK;
+  }
+
+  /** 更换头像。纯装饰，不影响对局，所以任何时候都可以换 */
+  private setAvatar(user: User, raw: unknown): Result {
+    const avatar = normalizeAvatar(raw);
+    if (!avatar) return fail("bad_request");
+    if (avatar.emoji === null && avatar.color === null) delete user.avatar;
+    else user.avatar = avatar;
     return OK;
   }
 

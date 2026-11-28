@@ -1,9 +1,11 @@
 /** 服务端内部的完整房间状态（可直接 JSON 序列化持久化）。绝不整体下发给客户端。 */
-import type { EndReason, GameSettings, OutReason, Phase, Role, RoundView, Winner } from "../shared/protocol";
+import type { AvatarChoice, EndReason, GameSettings, OutReason, Phase, Role, RoundView, Winner } from "../shared/protocol";
 
 export interface User {
   id: string;
   name: string;
+  /** 自选头像；没选过则没有这个字段 */
+  avatar?: AvatarChoice;
   /** 是否占有参赛座位（否则为旁观者） */
   seat: boolean;
   ready: boolean;

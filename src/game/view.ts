@@ -1,0 +1,52 @@
+/**
+ * 把完整房间状态裁剪成某个用户有权看到的视图。
+ * 这是秘密信息（词语、身份、未公开选票）的唯一出口，新增字段时务必在这里把关。
+ */
+import type { GameView, PlayerView, RoomView } from "../shared/protocol";
+import type { Engine } from "./engine";
+import type { Game } from "./types";
+
+export function viewFor(engine: Engine, uid: string): RoomView {
+  const { s } = engine;
+  return {
+    v: s.v,
+    phase: s.phase,
+    endsAt: s.endsAt,
+    kickAt: s.kickAt,
+    me: uid,
+    users: Object.values(s.users).map(({ id, name, seat, ready, online }) => ({ id, name, seat, ready, online })),
+    chat: engine.chatChannel(uid),
+    game: s.game ? gameView(s.game, uid) : null,
+  };
+}
+
+function gameView(g: Game, uid: string): GameView {
+  const over = g.result !== null;
+  const me = g.players.find((p) => p.id === uid);
+  const players: PlayerView[] = g.players.map((p) => ({
+    id: p.id,
+    name: p.name,
+    alive: p.alive,
+    out: p.out,
+    // 身份只在出局或终局后公开
+    ...(over || !p.alive ? { role: p.role } : {}),
+  }));
+  const view: GameView = {
+    id: g.id,
+    seq: g.seq,
+    round: g.round,
+    active: !over,
+    startedAt: g.startedAt,
+    endedAt: g.endedAt,
+    players,
+    queue: g.queue,
+    myWord: me ? g.words[me.role] : null,
+    confirmed: g.confirms,
+    voted: Object.keys(g.ballots),
+    candidates: g.rounds[g.rounds.length - 1]?.tie?.candidates ?? null,
+    rounds: g.rounds,
+    result: g.result ? { ...g.result, words: g.words } : null,
+  };
+  if (me && uid in g.ballots) view.myVote = g.ballots[uid] ?? null;
+  return view;
+}

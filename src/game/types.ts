@@ -1,0 +1,61 @@
+/** 服务端内部的完整房间状态（可直接 JSON 序列化持久化）。绝不整体下发给客户端。 */
+import type { EndReason, OutReason, Phase, Role, RoundView, Winner } from "../shared/protocol";
+
+export interface User {
+  id: string;
+  name: string;
+  /** 是否占有参赛座位（否则为旁观者） */
+  seat: boolean;
+  ready: boolean;
+  online: boolean;
+  offlineAt: number | null;
+}
+
+export interface GamePlayer {
+  id: string;
+  name: string;
+  role: Role;
+  alive: boolean;
+  out: { round: number; reason: OutReason } | null;
+}
+
+/** 回合记录只包含已公开的信息，因此与下发视图同构 */
+export type RoundRecord = RoundView;
+
+export interface Game {
+  id: string;
+  startedAt: number;
+  endedAt: number | null;
+  seq: number;
+  round: number;
+  players: GamePlayer[];
+  /** 开局随机决定的发言顺序 */
+  order: string[];
+  words: { civilian: string; undercover: string };
+  /** 当前待发言队列 */
+  queue: string[];
+  confirms: string[];
+  /** 本次投票已提交的选票（未公开） */
+  ballots: Record<string, string | null>;
+  noElim: number;
+  rounds: RoundRecord[];
+  result: { winner: Winner; reason: EndReason; forfeit: boolean } | null;
+}
+
+export interface RoomState {
+  /** 状态版本，每次变化加一 */
+  v: number;
+  phase: Phase;
+  endsAt: number | null;
+  kickAt: number | null;
+  users: Record<string, User>;
+  game: Game | null;
+  /** 最近使用过的词对下标 */
+  recent: number[];
+  /** 房间变为无人的时间 */
+  idleSince: number | null;
+}
+
+export function newRoomState(): RoomState {
+  return { v: 0, phase: "LOBBY", endsAt: null, kickAt: null, users: {}, game: null, recent: [], idleSince: null };
+}

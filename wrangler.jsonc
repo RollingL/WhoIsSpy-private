@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Worker 名称，同时决定 workers.dev 子域名：https://whoisspy.<你的账户子域>.workers.dev
+  "name": "whoisspy",
+  "main": "src/server/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    // 前端是单页应用：未命中的路径返回 index.html
+    "not_found_handling": "single-page-application",
+    // 只有 /api/* 会进入 Worker 代码，其余静态资源请求不消耗 Worker 请求额度
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "GameRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+  "observability": { "enabled": true },
+  "vars": {
+    // 允许的额外来源（逗号分隔）。同源访问始终允许，一般无需填写。
+    "ALLOWED_ORIGINS": "",
+    // 总在线人数上限（含旁观者）
+    "MAX_ONLINE": "32"
+  }
+  // 可选的全局访问口令请用 Secret 配置，不要写在这里：
+  //   npx wrangler secret put ACCESS_PASSCODE
+  // 自定义域名示例（把 example.com 换成你自己托管在 Cloudflare 的域名后取消注释）：
+  // "routes": [{ "pattern": "spy.example.com", "custom_domain": true }]
+}

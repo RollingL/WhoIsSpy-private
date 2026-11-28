@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_TIMINGS as T } from "../../src/game/config";
+import { Room } from "./harness";
+
+function lobby(n: number): Room {
+  const room = new Room();
+  for (let i = 1; i <= n; i++) room.connect(`p${i}`);
+  return room;
+}
+
+describe("进入房间与昵称", () => {
+  it("新用户默认是旁观者", () => {
+    const room = lobby(1);
+    expect(room.state.users.p1).toMatchObject({ seat: false, ready: false, online: true });
+  });
+
+  it("改名校验：非法、重复（不区分大小写）、合法", () => {
+    const room = lobby(2);
+    expect(room.act("p1", { a: "rename", name: "" })).toEqual({ ok: false, err: "name_invalid" });
+    expect(room.act("p1", { a: "rename", name: "一二三四五六七八九十一二三" })).toEqual({ ok: false, err: "name_invalid" });
+    expect(room.act("p1", { a: "rename", name: "<b>x</b>" })).toEqual({ ok: false, err: "name_invalid" });
+    expect(room.act("p1", { a: "rename", name: "P2" })).toEqual({ ok: false, err: "name_taken" });
+    expect(room.act("p1", { a: "rename", name: " 小明Ab1 " })).toEqual({ ok: true });
+    expect(room.state.users.p1!.name).toBe("小明Ab1");
+  });
+
+  it("会话恢复时昵称已被占用会自动加后缀", () => {
+    const room = lobby(1);
+    room.connect("x", "p1");
+    expect(room.state.users.x!.name).toBe("p12");
+  });
+
+  it("总在线人数达到上限后拒绝新用户，但已存在的用户可以重连", () => {
+    const room = new Room(1, T, 2);
+    room.connect("a");
+    room.connect("b");
+    expect(room.connect("c")).toEqual({ ok: false, err: "full" });
+    room.disconnect("a");
+    expect(room.connect("c")).toEqual({ ok: true });
+    expect(room.connect("a")).toEqual({ ok: true });
+  });
+});
+
+describe("座位与准备", () => {
+  it("加入、退出、准备、取消准备", () => {
+    const room = lobby(1);
+    expect(room.act("p1", { a: "ready", on: true })).toEqual({ ok: false, err: "not_allowed" });
+    room.act("p1", { a: "join" });
+    room.act("p1", { a: "ready", on: true });
+    expect(room.state.users.p1).toMatchObject({ seat: true, ready: true });
+    room.act("p1", { a: "ready", on: false });
+    expect(room.state.users.p1!.ready).toBe(false);
+    room.act("p1", { a: "leave" });
+    expect(room.state.users.p1).toMatchObject({ seat: false, ready: false });
+  });
+
+  it("最多 8 人参赛，第 9 人只能旁观", () => {
+    const room = lobby(9);
+    for (let i = 1; i <= 8; i++) expect(room.act(`p${i}`, { a: "join" }).ok).toBe(true);
+    expect(room.act("p9", { a: "join" })).toEqual({ ok: false, err: "full" });
+    room.act("p1", { a: "leave" });
+    expect(room.act("p9", { a: "join" }).ok).toBe(true);
+  });
+});
+
+describe("自动开始", () => {
+  it("不足 3 人全员准备也不会开始", () => {
+    const room = lobby(2);
+    for (const id of ["p1", "p2"]) {
+      room.act(id, { a: "join" });
+      room.act(id, { a: "ready", on: true });
+    }
+    expect(room.phase).toBe("LOBBY");
+  });
+
+  it("全员准备后进入 5 秒倒计时，结束后开始游戏；旁观者不会被加入", () => {
+    const room = lobby(4);
+    for (const id of ["p1", "p2", "p3"]) {
+      room.act(id, { a: "join" });
+      room.act(id, { a: "ready", on: true });
+    }
+    expect(room.phase).toBe("COUNTDOWN");
+    expect(room.state.endsAt).toBe(room.now + 5000);
+    room.advance(4999);
+    expect(room.phase).toBe("COUNTDOWN");
+    room.advance(1);
+    expect(room.phase).toBe("WORD_REVEAL");
+    expect(room.game.players.map((p) => p.id).sort()).toEqual(["p1", "p2", "p3"]);
+    expect(Object.values(room.state.users).every((u) => !u.ready)).toBe(true);
+  });
+
+  it.each([
+    ["取消准备", (r: Room) => r.act("p1", { a: "ready", on: false })],
+    ["退出座位", (r: Room) => r.act("p1", { a: "leave" })],
+    ["玩家掉线", (r: Room) => r.disconnect("p1")],
+    ["新玩家入座", (r: Room) => r.act("p4", { a: "join" })],
+  ])("倒计时期间%s会取消倒计时", (_name, breakIt) => {
+    const room = lobby(4);
+    for (const id of ["p1", "p2", "p3"]) {
+      room.act(id, { a: "join" });
+      room.act(id, { a: "ready", on: true });
+    }
+    expect(room.phase).toBe("COUNTDOWN");
+    breakIt(room);
+    expect(room.phase).toBe("LOBBY");
+    expect(room.state.endsAt).toBeNull();
+    room.advance(T.countdown);
+    expect(room.phase).toBe("LOBBY");
+  });
+
+  it("取消后重新满足条件会重新倒计时", () => {
+    const room = lobby(3);
+    for (const id of ["p1", "p2", "p3"]) {
+      room.act(id, { a: "join" });
+      room.act(id, { a: "ready", on: true });
+    }
+    room.act("p1", { a: "ready", on: false });
+    room.advance(3000);
+    room.act("p1", { a: "ready", on: true });
+    expect(room.state.endsAt).toBe(room.now + 5000);
+  });
+
+  it("无房主防卡死：其余人都准备后，迟迟不准备的玩家被转为旁观并自动开局", () => {
+    const room = lobby(4);
+    for (const id of ["p1", "p2", "p3", "p4"]) room.act(id, { a: "join" });
+    for (const id of ["p1", "p2", "p3"]) room.act(id, { a: "ready", on: true });
+    expect(room.phase).toBe("LOBBY");
+    expect(room.state.kickAt).toBe(room.now + T.readyKick);
+    room.fire();
+    expect(room.state.users.p4!.seat).toBe(false);
+    expect(room.phase).toBe("COUNTDOWN");
+  });
+
+  it("准备人数不足 3 人时不会启动踢人计时", () => {
+    const room = lobby(4);
+    for (const id of ["p1", "p2", "p3", "p4"]) room.act(id, { a: "join" });
+    for (const id of ["p1", "p2"]) room.act(id, { a: "ready", on: true });
+    expect(room.state.kickAt).toBeNull();
+  });
+
+  it("大厅中掉线超过宽限时间的玩家被移除", () => {
+    const room = lobby(3);
+    room.act("p1", { a: "join" });
+    room.disconnect("p1");
+    room.advance(T.offlineGrace - 1);
+    expect(room.state.users.p1).toBeDefined();
+    room.advance(1);
+    expect(room.state.users.p1).toBeUndefined();
+  });
+});
+
+describe("游戏进行中的新用户", () => {
+  it("只能旁观，不能加入当前对局，也看不到任何秘密", () => {
+    const room = Room.started(4);
+    room.connect("late");
+    expect(room.act("late", { a: "join" })).toEqual({ ok: false, err: "not_allowed" });
+    const view = room.view("late");
+    expect(view.game!.myWord).toBeNull();
+    expect(view.game!.players.every((p) => p.role === undefined)).toBe(true);
+  });
+});
+
+describe("房间空闲清理", () => {
+  it("所有人离开超过清理时间后清空临时数据", () => {
+    const room = lobby(1);
+    room.disconnect("p1");
+    room.fire();
+    expect(Object.keys(room.state.users)).toHaveLength(0);
+    expect(room.state.idleSince).not.toBeNull();
+    const e = room.engine();
+    e.tick(room.now + T.idleCleanup);
+    expect(e.purgeChat).toBe(true);
+    expect(e.nextDeadline()).toBeNull();
+  });
+});

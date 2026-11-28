@@ -1,0 +1,212 @@
+/**
+ * 前后端共享的类型与通信协议。
+ * 这里只放「客户端有权看到」的数据结构；服务端内部状态定义在 src/game/types.ts。
+ */
+
+export type Phase =
+  | "LOBBY"
+  | "COUNTDOWN"
+  | "WORD_REVEAL"
+  | "DESCRIBING"
+  | "DISCUSSING"
+  | "VOTING"
+  | "TIE_DESCRIBING"
+  | "TIE_VOTING"
+  | "ROUND_RESULT"
+  | "GAME_RESULT";
+
+export type Role = "civilian" | "undercover";
+export type Winner = Role | "draw" | "aborted";
+export type OutReason = "voted" | "quit" | "offline";
+export type EndReason =
+  | "undercover_out" // 卧底全部出局
+  | "civilians_down" // 平民人数不足
+  | "round_limit" // 投票轮数用尽，卧底仍存活
+  | "no_elimination" // 连续多轮无人淘汰
+  | "no_players"; // 所有玩家失去参赛资格
+export type Channel = "public" | "spectator";
+
+export const LIMITS = {
+  nameMax: 12,
+  descMax: 100,
+  chatMax: 200,
+  /** 单条 WebSocket 消息的最大字节数 */
+  wsMessageBytes: 2048,
+  chatHistory: 100,
+} as const;
+
+// ---------- 视图（服务端按用户裁剪后下发） ----------
+
+export interface UserView {
+  id: string;
+  name: string;
+  seat: boolean;
+  ready: boolean;
+  online: boolean;
+}
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  alive: boolean;
+  out: { round: number; reason: OutReason } | null;
+  /** 仅在该玩家已出局或游戏结束后下发 */
+  role?: Role;
+}
+
+export interface DescView {
+  pid: string;
+  /** null 表示超时或离开被跳过 */
+  text: string | null;
+  tie: boolean;
+}
+
+export interface VoteView {
+  voter: string;
+  /** null 表示弃票 */
+  target: string | null;
+}
+
+export interface RoundView {
+  n: number;
+  descs: DescView[];
+  /** 结算后才公开 */
+  votes: VoteView[] | null;
+  tie: { candidates: string[]; votes: VoteView[] | null } | null;
+  eliminated: string | null;
+  outcome: "eliminated" | "tie" | "abstain" | null;
+}
+
+export interface GameView {
+  id: string;
+  /** 回合内的状态序号：每次阶段或发言人变化加一，用于拒绝过期操作 */
+  seq: number;
+  round: number;
+  active: boolean;
+  startedAt: number;
+  endedAt: number | null;
+  players: PlayerView[];
+  /** 当前待发言队列，第一个是当前发言人 */
+  queue: string[];
+  /** 自己的词语（仅本局参赛者可见） */
+  myWord: string | null;
+  /** 已确认（看词 / 结束讨论）的玩家 */
+  confirmed: string[];
+  /** 已投票的玩家（不含投票对象） */
+  voted: string[];
+  /** 我的投票：undefined 未投，null 弃票 */
+  myVote?: string | null;
+  /** 平票候选人（平票阶段） */
+  candidates: string[] | null;
+  rounds: RoundView[];
+  result: {
+    winner: Winner;
+    reason: EndReason;
+    /** 是否因退出/掉线直接导致结束 */
+    forfeit: boolean;
+    words: { civilian: string; undercover: string };
+  } | null;
+}
+
+export interface RoomView {
+  v: number;
+  phase: Phase;
+  /** 当前阶段的结束时间（服务端时间戳，毫秒） */
+  endsAt: number | null;
+  /** 大厅中未准备玩家被请下座位的时间 */
+  kickAt: number | null;
+  me: string;
+  users: UserView[];
+  /** 我当前可以发言的频道；null 表示禁言 */
+  chat: Channel | null;
+  game: GameView | null;
+}
+
+export interface ChatMessage {
+  id: number;
+  ch: Channel;
+  kind: "user" | "system" | "desc";
+  uid: string | null;
+  name: string | null;
+  text: string;
+  ts: number;
+}
+
+// ---------- WebSocket 协议 ----------
+
+export type Action =
+  | { a: "join" }
+  | { a: "leave" }
+  | { a: "ready"; on: boolean }
+  | { a: "rename"; name: string }
+  | { a: "play_again" }
+  | { a: "chat"; text: string }
+  // 以下为对局内操作，必须携带 g（对局 ID）与 seq（状态序号）
+  | { a: "confirm_word"; g: string; seq: number }
+  | { a: "describe"; g: string; seq: number; text: string }
+  | { a: "end_discussion"; g: string; seq: number }
+  | { a: "vote"; g: string; seq: number; target: string | null };
+
+/** 客户端 → 服务端：所有操作都带请求 ID，服务端逐条确认 */
+export type ClientMessage = { t: "act"; id: string } & Action;
+
+export type ErrorCode =
+  | "bad_request"
+  | "not_allowed"
+  | "stale"
+  | "name_taken"
+  | "name_invalid"
+  | "text_invalid"
+  | "full"
+  | "rate_limited";
+
+export type ServerMessage =
+  | { t: "snap"; now: number; s: RoomView; chat: ChatMessage[] }
+  | { t: "state"; now: number; s: RoomView }
+  | { t: "chat"; m: ChatMessage }
+  /** 聊天历史需要整体重载（权限变化，如被淘汰后可见旁观频道） */
+  | { t: "history"; chat: ChatMessage[] }
+  | { t: "ack"; id: string; ok: true }
+  | { t: "ack"; id: string; ok: false; err: ErrorCode };
+
+/** WebSocket 关闭码 */
+export const CLOSE = {
+  replaced: 4001, // 同一用户连接过多，旧连接被替换
+  unauthorized: 4003, // 会话无效，需要重新设置昵称
+  full: 4008, // 房间已满
+  abuse: 4029, // 消息过大或过于频繁
+} as const;
+
+// ---------- HTTP API ----------
+
+export interface SessionInfo {
+  /** 当前会话的昵称；null 表示还没有会话 */
+  name: string | null;
+  /** 是否启用了全局访问口令 */
+  passcode: boolean;
+}
+
+// ---------- 文本规范化（前后端共用，服务端为准） ----------
+
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+
+export function visibleLength(text: string): number {
+  return Array.from(text).length;
+}
+
+/** 昵称：1～12 个字符，仅允许文字、数字和下划线。非法返回 null。 */
+export function normalizeName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.normalize("NFC").trim();
+  if (!/^[\p{L}\p{N}_]+$/u.test(name)) return null;
+  const len = visibleLength(name);
+  return len >= 1 && len <= LIMITS.nameMax ? name : null;
+}
+
+/** 聊天 / 描述文本：去掉控制字符，合并空白。空白或超长返回 null。 */
+export function normalizeText(raw: unknown, max: number): string | null {
+  if (typeof raw !== "string") return null;
+  const text = raw.normalize("NFC").replace(INVISIBLE, " ").replace(/\s+/g, " ").trim();
+  const len = visibleLength(text);
+  return len >= 1 && len <= max ? text : null;
+}

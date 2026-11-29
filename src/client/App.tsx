@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { SessionInfo } from "../shared/protocol";
+import type { AvatarChoice, SessionInfo } from "../shared/protocol";
 import { getSession, postSession } from "./lib/api";
 import { RoomConnection } from "./lib/connection";
 import { saveNickname, savedNickname } from "./lib/hooks";
@@ -16,8 +16,12 @@ export function App() {
   const [info, setInfo] = useState<SessionInfo | null>(null);
   const snap = useSyncExternalStore(conn.subscribe, conn.getSnapshot);
 
-  const enter = useCallback((name: string) => {
+  // 昵称页上挑的头像：连上房间后发给服务端
+  const [pendingAvatar, setPendingAvatar] = useState<AvatarChoice | null>(null);
+
+  const enter = useCallback((name: string, avatar: AvatarChoice | null = null) => {
     saveNickname(name);
+    setPendingAvatar(avatar);
     conn.start();
     setBoot("room");
   }, []);
@@ -49,6 +53,13 @@ export function App() {
       void load();
     }
   }, [snap.status, load]);
+
+  const connected = boot === "room" && snap.view !== null && snap.status === "online";
+  useEffect(() => {
+    if (!connected || !pendingAvatar) return;
+    setPendingAvatar(null);
+    void conn.act({ a: "set_avatar", ...pendingAvatar });
+  }, [connected, pendingAvatar]);
 
   if (boot === "name") return <NameScreen passcode={info?.passcode ?? false} onDone={enter} />;
   if (boot === "error") {

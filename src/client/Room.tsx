@@ -8,7 +8,7 @@ import { PHASE_LABEL, ROLE_LABEL, seatNumbers } from "./lib/labels";
 import { ResultView } from "./Result";
 import { SettingsSheet } from "./Sheets";
 import { Stage } from "./Stage";
-import { Avatar, AvatarContext, Confirm, SeatContext } from "./ui/kit";
+import { Avatar, AvatarContext, Confirm, Mascot, SeatContext } from "./ui/kit";
 
 export interface RoomProps {
   conn: RoomConnection;
@@ -59,25 +59,30 @@ export function Room({ conn, snap }: { conn: RoomConnection; snap: Snapshot }) {
       {/* 有弹层时，底下的界面对触摸与读屏都不可操作 */}
       <div className="flex min-h-0 flex-1 flex-col" inert={showResult || settings || confirmLeave}>
       <header className="pt-safe px-safe flex shrink-0 items-center gap-2 pb-2">
-        <h1 className="text-[17px] font-bold tracking-tight">谁是卧底</h1>
-        <span className="bg-fill rounded-full px-2.5 py-1 text-xs font-medium" data-testid="phase">
+        <Mascot size={34} friends={false} className="kbd-hide -mr-1 shrink-0" />
+        <h1 className="text-grad text-[19px] font-black tracking-tight">谁是卧底</h1>
+        <span className="bg-accent-soft text-accent rounded-full px-2.5 py-1 text-xs font-bold" data-testid="phase">
           {game?.active && game.round > 0 ? `第 ${game.round} 轮 · ` : ""}
           {PHASE_LABEL[view.phase]}
         </span>
         <span className="flex-1" />
         {remaining !== null && view.phase !== "GAME_RESULT" && (
           <span
-            className={`tnum rounded-full px-2.5 py-1 text-sm font-semibold ${remaining <= 5 ? "bg-accent text-white" : "bg-fill"}`}
+            className={`tnum flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-bold ${remaining <= 5 ? "btn-primary animate-pop" : "bg-card text-accent"}`}
             role="timer"
             aria-label={`剩余 ${remaining} 秒`}
           >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
             {remaining}s
           </span>
         )}
         <button
           type="button"
           onClick={() => setSettings(true)}
-          className="bg-fill grid size-9 place-items-center rounded-full"
+          className="bg-card text-accent grid size-9 place-items-center rounded-full"
           aria-label="设置"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
@@ -200,7 +205,7 @@ function Players({ view }: { view: RoomView }) {
             >
               <span className="relative">
                 <Avatar id={t.id} name={t.name} size={34} dim={t.dim} />
-                {t.offline && <span className="border-card bg-mute absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2" title="离线" />}
+                {t.offline && <span className="border-card bg-mute absolute -top-0.5 -right-0.5 size-3 rounded-full border-2" title="离线" />}
               </span>
               <span className={`max-w-full truncate text-[11px] leading-tight ${t.id === view.me ? "font-bold" : ""} ${t.dim ? "text-mute" : ""}`}>
                 {t.name}

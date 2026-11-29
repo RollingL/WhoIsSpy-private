@@ -69,7 +69,7 @@ export function Chat({ conn, view, chat }: RoomProps) {
 
   return (
     <section className="bg-card relative mb-2 flex min-h-16 flex-1 basis-32 flex-col rounded-2xl" aria-label="聊天">
-      <div ref={listRef} onScroll={onScroll} className="scroll-y min-h-0 flex-1 px-3 py-2" role="log" aria-live="polite" data-testid="chat-log">
+      <div ref={listRef} onScroll={onScroll} className="scroll-y fade-top min-h-0 flex-1 px-3 pt-4 pb-2" role="log" aria-live="polite" data-testid="chat-log">
         {chat.length === 0 && <p className="text-mute py-6 text-center text-sm">还没有消息</p>}
         {chat.map((m) => (
           <Message key={m.id} m={m} mine={m.uid === view.me} />
@@ -132,7 +132,7 @@ function Message({ m, mine }: { m: ChatMessage; mine: boolean }) {
             desc
               ? "bg-accent-soft border-accent/40 border font-medium"
               : mine
-                ? "bg-accent text-white"
+                ? "bubble-mine"
                 : "bg-fill"
           } ${spectator ? "opacity-80" : ""}`}
         >
@@ -219,7 +219,7 @@ function Composer({
         <button
           type="submit"
           disabled={disabled || busy || length === 0 || over}
-          className="bg-accent grid size-8 shrink-0 place-items-center rounded-full text-white disabled:opacity-30"
+          className="btn-primary grid size-8 shrink-0 place-items-center rounded-full disabled:opacity-30"
           aria-label="发送"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

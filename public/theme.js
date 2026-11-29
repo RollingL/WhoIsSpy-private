@@ -7,5 +7,5 @@
   var dark = pref === "dark" || (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", dark ? "#000000" : "#f2f2f7");
+  if (meta) meta.setAttribute("content", dark ? "#171427" : "#f3eeff");
 })();

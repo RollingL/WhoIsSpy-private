@@ -1,10 +1,20 @@
 import { useState, type FormEvent } from "react";
-import { LIMITS, normalizeName } from "../shared/protocol";
+import { LIMITS, normalizeName, type AvatarChoice } from "../shared/protocol";
+import { AvatarChooser } from "./AvatarChooser";
 import { errorText, postSession } from "./lib/api";
 import { isIOS, isStandalone, savedNickname } from "./lib/hooks";
-import { Button } from "./ui/kit";
+import { Avatar, Button, Mascot, Sheet } from "./ui/kit";
 
-export function NameScreen({ passcode, onDone }: { passcode: boolean; onDone: (name: string) => void }) {
+export function NameScreen({
+  passcode,
+  onDone,
+}: {
+  passcode: boolean;
+  /** avatar 为 null 表示没有挑头像（沿用之前的或自动分配） */
+  onDone: (name: string, avatar: AvatarChoice | null) => void;
+}) {
+  const [avatar, setAvatar] = useState<AvatarChoice | null>(null);
+  const [picking, setPicking] = useState(false);
   const [name, setName] = useState(savedNickname);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -17,7 +27,7 @@ export function NameScreen({ passcode, onDone }: { passcode: boolean; onDone: (n
     setError("");
     const res = await postSession(name, passcode ? code : undefined);
     setBusy(false);
-    if (res.ok) onDone(res.name);
+    if (res.ok) onDone(res.name, avatar);
     else setError(errorText(res.err));
   };
 
@@ -25,14 +35,24 @@ export function NameScreen({ passcode, onDone }: { passcode: boolean; onDone: (n
     <main className="pt-safe pb-safe px-safe scroll-y flex min-h-0 flex-1 flex-col">
       <form onSubmit={submit} className="mx-auto flex w-full max-w-sm my-auto flex-col gap-4 px-3 py-4">
         <div className="mb-4 flex flex-col items-center gap-3">
-          <img src="/icons/icon.svg" alt="" width={84} height={84} className="kbd-hide rounded-[22px] shadow-lg" />
-          <h1 className="text-[28px] font-bold tracking-tight">谁是卧底</h1>
+          <Mascot size={132} className="kbd-hide animate-bob" />
+          <h1 className="text-grad text-[34px] font-black tracking-tight">谁是卧底</h1>
           <p className="text-mute text-sm">取个昵称，马上和朋友开一局</p>
         </div>
+        <button
+          type="button"
+          onClick={() => setPicking(true)}
+          className="bg-card kbd-hide flex h-14 w-full shrink-0 items-center gap-3 rounded-2xl px-4 text-left"
+          data-testid="pick-avatar"
+        >
+          <Avatar id="" name={Array.from(name.trim())[0] ?? "我"} size={38} choice={avatar ?? { emoji: null, color: null }} />
+          <span className="flex-1 text-[15px]">{avatar ? "头像已选好" : "选个头像"}</span>
+          <span className="text-mute text-sm">{avatar ? "更换 ›" : "可以不选 ›"}</span>
+        </button>
         <label className="block">
           <span className="sr-only">昵称</span>
           <input
-            className="bg-card placeholder:text-mute focus:ring-accent h-12 w-full rounded-xl px-4 outline-none focus:ring-2"
+            className="bg-card placeholder:text-mute focus:ring-accent h-12 w-full rounded-2xl px-4 outline-none focus:ring-2"
             placeholder="你的昵称（最多 12 个字）"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -46,7 +66,7 @@ export function NameScreen({ passcode, onDone }: { passcode: boolean; onDone: (n
         </label>
         {passcode && (
           <input
-            className="bg-card placeholder:text-mute focus:ring-accent h-12 w-full rounded-xl px-4 outline-none focus:ring-2"
+            className="bg-card placeholder:text-mute focus:ring-accent h-12 w-full rounded-2xl px-4 outline-none focus:ring-2"
             placeholder="访问口令"
             type="password"
             value={code}
@@ -67,6 +87,20 @@ export function NameScreen({ passcode, onDone }: { passcode: boolean; onDone: (n
           </p>
         )}
       </form>
+      {picking && (
+        <Sheet title="选择头像" onClose={() => setPicking(false)}>
+          <AvatarChooser
+            id=""
+            name={name}
+            value={avatar ?? { emoji: null, color: null }}
+            hint="进入后也可以在「设置」里更换"
+            onChange={setAvatar}
+          />
+          <Button className="mb-2 w-full" onClick={() => setPicking(false)}>
+            选好了
+          </Button>
+        </Sheet>
+      )}
     </main>
   );
 }

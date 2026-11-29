@@ -210,13 +210,13 @@ function WordCard({ word, mode, open, out }: { word: string; mode: GameMode; ope
       onClick={() => setPeek((v) => !v)}
       aria-label={shown ? `我的词语：${text}` : "点击查看我的词语"}
       data-testid="word-card"
-      className={`bg-fill flex w-full items-center justify-between rounded-xl px-4 text-left ${open ? "py-5" : "py-2.5"}`}
+      className={`flex w-full items-center justify-between rounded-2xl px-4 text-left ${open ? "bg-accent-soft py-5" : "bg-fill py-2.5"}`}
     >
       <span className="text-mute text-xs">
         我的词语{out ? "（已出局）" : ""}
         {!open && <span className="ml-1.5 opacity-70">{shown ? "点击隐藏" : "点击查看"}</span>}
       </span>
-      <span className={`font-bold tracking-wide ${open ? "text-[28px]" : "text-lg"}`} data-testid="word">
+      <span className={`font-black tracking-wide ${open ? "text-grad text-[30px]" : "text-lg"}`} data-testid="word">
         {shown ? text : "••••"}
       </span>
     </button>
@@ -248,13 +248,15 @@ function VotePanel({ view, game, busy, send, canVote }: InGameProps & { canVote:
       </Note>
     );
   }
+  // 人不多时用带大头像的卡片；人多时用紧凑的一行，保证小屏放得下
+  const big = targets.length <= 6;
   const cast = (target: string | null) => void send({ a: "vote", g: game.id, seq: game.seq, target });
   return (
     <div className="flex flex-col gap-2.5" data-testid="vote-panel">
       <p className="text-mute text-center text-xs">
         {tie ? "只能投给平票玩家 · " : ""}选出你认为的卧底 · {progress}
       </p>
-      <div className={`grid gap-2 ${targets.length > 4 ? "grid-cols-3" : "grid-cols-2"}`} role="radiogroup" aria-label="投票对象">
+      <div className={`grid gap-2 ${targets.length > 4 || big ? "grid-cols-3" : "grid-cols-2"}`} role="radiogroup" aria-label="投票对象">
         {targets.map((p) => (
           <button
             key={p.id}
@@ -263,12 +265,22 @@ function VotePanel({ view, game, busy, send, canVote }: InGameProps & { canVote:
             aria-checked={pick === p.id}
             onClick={() => setPick(p.id)}
             data-testid={`vote-${p.name}`}
-            className={`flex min-h-11 min-w-0 items-center gap-1.5 rounded-xl border-2 px-2 text-left ${
-              pick === p.id ? "border-accent bg-accent-soft" : "bg-fill border-transparent"
-            }`}
+            className={`relative flex min-w-0 items-center rounded-2xl transition-transform active:scale-95 ${
+              big ? "flex-col gap-1 px-1 pt-2.5 pb-1.5" : "min-h-11 gap-1.5 px-2 text-left"
+            } ${pick === p.id ? "btn-primary" : "bg-fill"}`}
           >
-            <Avatar id={p.id} name={p.name} size={26} />
-            <span className="truncate text-sm font-medium">{p.name}</span>
+            <Avatar id={p.id} name={p.name} size={big ? 44 : 26} />
+            <span className={`max-w-full truncate text-sm ${pick === p.id ? "font-bold" : "font-medium"}`}>{p.name}</span>
+            {big && (
+              <span
+                aria-hidden
+                className={`absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full border-2 text-[10px] leading-none font-bold ${
+                  pick === p.id ? "text-accent border-white bg-white" : "border-mute/40"
+                }`}
+              >
+                {pick === p.id ? "✓" : ""}
+              </span>
+            )}
           </button>
         ))}
       </div>

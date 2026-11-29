@@ -4,7 +4,7 @@ import { errorText } from "./lib/api";
 import { endReasonText, formatDuration, OUT_LABEL, playerName, ROLE_LABEL, WINNER_LABEL } from "./lib/labels";
 import type { RoomProps } from "./Room";
 import { VoteList } from "./Stage";
-import { Avatar, Button, Card, SeatContext } from "./ui/kit";
+import { Avatar, Button, Card, Mascot, SeatContext } from "./ui/kit";
 
 export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { game: GameView; onClose: () => void }) {
   const result = game.result!;
@@ -30,12 +30,13 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
 
   return (
     <SeatContext.Provider value={seats}>
-    <div className="bg-bg animate-fade absolute inset-0 z-30 flex flex-col" role="dialog" aria-label="游戏结算" data-testid="result">
+    <div className="app-bg animate-fade absolute inset-0 z-30 flex flex-col" role="dialog" aria-label="游戏结算" data-testid="result">
       <div className="scroll-y pt-safe px-safe flex-1">
         <div className="mx-auto flex max-w-lg flex-col gap-3 pb-4">
-          <header className="pt-6 pb-2 text-center">
+          <header className="pt-5 pb-2 text-center">
+            <Mascot size={84} className="animate-bob mx-auto mb-1" />
             <p className="text-mute text-xs tracking-widest">游戏结束</p>
-            <h2 className={`mt-1 text-[34px] font-bold tracking-tight ${tone}`} data-testid="winner">
+            <h2 className={`mt-1 text-[38px] font-black tracking-tight ${tone}`} data-testid="winner">
               {WINNER_LABEL[result.winner]}
             </h2>
             <p className="text-mute mt-1 text-sm">{endReasonText(result.reason, result.forfeit, game.rounds.length)}</p>
@@ -147,7 +148,7 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
           </p>
         </div>
       </div>
-      <div className="border-line bg-bg pb-safe px-safe shrink-0 border-t pt-2">
+      <div className="border-line pb-safe px-safe shrink-0 border-t pt-2">
         <div className="mx-auto grid max-w-lg grid-cols-2 gap-2">
           <Button variant="soft" onClick={onClose}>
             返回大厅

@@ -27,11 +27,64 @@ test("昵称：校验、重复提示、记住昵称、在设置里修改 @smoke"
   await b.context().close();
 });
 
-test("规则说明与添加到主屏幕", async ({ join }) => {
+test("皮肤：入座玩家切换后所有人一起变，刷新后保持；经典皮肤可以选明暗和表情头像", async ({ join }) => {
   const a = await join("主题君");
-  // 整个应用只有一套夜色风格，背景图能正常加载
-  await expect(a.locator("body")).toHaveCSS("background-image", /art\/bg\.webp/);
-  expect((await a.request.get("/art/bg.webp")).ok()).toBe(true);
+  const b = await join("旁观君");
+  // 默认是「夜色」，背景图能正常加载
+  for (const p of [a, b]) await expect(p.locator("html")).toHaveAttribute("data-skin", "style1");
+  await expect(a.locator("body")).toHaveCSS("background-image", /art\/style1\/bg\.webp/);
+  expect((await a.request.get("/art/style1/bg.webp")).ok()).toBe(true);
+
+  // 旁观者不能换；入座后可以
+  await b.getByRole("button", { name: "设置" }).click();
+  await expect(b.getByRole("radiogroup", { name: "皮肤" }).getByRole("radio", { name: "经典" })).toBeDisabled();
+  await b.getByRole("button", { name: "关闭" }).last().click();
+  await a.getByRole("button", { name: "加入游戏" }).click();
+  await a.getByRole("button", { name: "设置" }).click();
+  await a.getByRole("radiogroup", { name: "皮肤" }).getByRole("radio", { name: "派对" }).click();
+  for (const p of [a, b]) {
+    await expect(p.locator("html")).toHaveAttribute("data-skin", "style2");
+    await expect(p.locator("html")).toHaveAttribute("data-theme", "light");
+  }
+  await expect(b.locator("body")).toHaveCSS("background-image", /art\/style2\/bg\.webp/);
+  await expect(b.getByTestId("chat-log")).toContainText("主题君 把皮肤换成了「派对」");
+
+  // 换成经典：所有人回到紫色界面，头像变回文字 / 表情
+  await a.getByRole("radiogroup", { name: "皮肤" }).getByRole("radio", { name: "经典" }).click();
+  for (const p of [a, b]) await expect(p.locator("html")).toHaveAttribute("data-skin", "classic");
+  await expect(b.locator("body")).not.toHaveCSS("background-image", /art\//);
+  await expect(b.getByTestId("player-主题君").locator("span[aria-hidden]").first()).toHaveText("主1");
+  const html = a.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await a.getByRole("radio", { name: "深色" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(b.locator("html")).toHaveAttribute("data-theme", "light"); // 明暗是各人自己的
+  await a.reload();
+  await expect(html).toHaveAttribute("data-skin", "classic"); // 刷新后保持
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await a.getByRole("button", { name: "设置" }).click();
+  await a.getByRole("radio", { name: "跟随系统" }).click();
+  await a.emulateMedia({ colorScheme: "dark" });
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await a.emulateMedia({ colorScheme: "light" });
+  await expect(html).toHaveAttribute("data-theme", "light");
+  // 经典皮肤的头像：表情 + 底色
+  await a.getByRole("button", { name: /^头像/ }).click();
+  await a.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "🦊" }).click();
+  await a.getByRole("radiogroup", { name: "头像底色" }).getByRole("radio", { name: "颜色 5" }).click();
+  const onB = b.getByTestId("player-主题君").locator("span[aria-hidden]").first();
+  await expect(onB).toHaveText("🦊1");
+  await expect(onB).toHaveCSS("background-color", "rgb(59, 111, 181)");
+  await a.getByRole("button", { name: "关闭" }).last().click();
+  // 换回夜色：同一个选择显示成那套素材里对应的头像图（🦊 是第 4 个）
+  await a.getByRole("button", { name: "设置" }).click();
+  await a.getByRole("radiogroup", { name: "皮肤" }).getByRole("radio", { name: "夜色" }).click();
+  await expect(onB).toHaveAttribute("data-avatar", "4");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await a.getByRole("button", { name: "关闭" }).last().click();
+
+
+  // 规则说明、添加到主屏幕
   await a.getByRole("button", { name: "设置" }).click();
   await a.getByRole("button", { name: "游戏规则" }).click();
   await expect(a.getByRole("dialog", { name: "游戏规则" })).toContainText("连续 3 轮无人淘汰");

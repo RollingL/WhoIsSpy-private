@@ -8,16 +8,14 @@
     <meta name="theme-color" content="#060a16" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="谁是卧底" />
     <meta name="format-detection" content="telephone=no" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <link rel="preload" as="image" href="/art/bg.webp" type="image/webp" />
-    <style>
-      html { background: #060a16; }
-    </style>
+    <!-- 尽早应用皮肤，避免先闪一下别的样子 -->
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

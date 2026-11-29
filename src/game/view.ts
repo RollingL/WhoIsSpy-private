@@ -22,6 +22,7 @@ export function viewFor(engine: Engine, uid: string): RoomView {
     me: uid,
     settings: engine.settings(),
     mode: engine.mode(),
+    skin: engine.skin(),
     undercover: s.undercover ?? 0,
     users: Object.values(s.users).map(({ id, name, avatar, seat, ready, online }) => ({
       id,

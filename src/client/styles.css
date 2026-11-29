@@ -21,11 +21,76 @@
 }
 
 :root {
-  /* 「风格 1」：夜色藏青 + 金色描边的复古海报风，颜色都取自素材图 */
+  /* ===== 皮肤「经典」（浅色）：紫色渐变 ===== */
+  --bg: #f0ebff;
+  --app-bg:
+    radial-gradient(60% 34% at 0% 0%, rgba(233, 196, 255, 0.75), transparent 70%),
+    radial-gradient(55% 30% at 100% 6%, rgba(176, 208, 255, 0.8), transparent 70%),
+    radial-gradient(70% 30% at 50% 100%, rgba(203, 190, 255, 0.7), transparent 70%),
+    linear-gradient(180deg, #f3eeff 0%, #eef0ff 55%, #f1ebff 100%);
+  --sheet-bg: var(--app-bg);
+  --sheet-edge: 0 0 #0000;
+  --card: rgba(255, 255, 255, 0.86);
+  --card-edge: rgba(255, 255, 255, 0.95);
+  --card-shadow: 0 6px 20px -10px rgba(92, 70, 190, 0.35), 0 1px 2px rgba(92, 70, 190, 0.06);
+  --card-blur: none;
+  --raised: #ffffff;
+  --ink: #26233a;
+  --mute: #6c6885;
+  --line: rgba(92, 70, 190, 0.14);
+  --fill: rgba(108, 84, 230, 0.09);
+  --accent: #6247ea;
+  --accent-2: #8b6bff;
+  --accent-soft: rgba(98, 71, 234, 0.12);
+  --btn-bg: linear-gradient(180deg, #8b6bff, #6247ea);
+  --btn-ink: #fff;
+  --btn-shadow: 0 8px 18px -8px rgba(98, 71, 234, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  --bubble-bg: linear-gradient(180deg, #8b6bff, #6247ea);
+  --bubble-ink: #fff;
+  --title-grad: linear-gradient(90deg, #6247ea, #b05cf0);
+  --font-display: var(--font-sans);
+  --display-spacing: -0.025em;
+  --good: #14804a;
+  --warn: #a35f00;
+  --spy: #6247ea;
+  color-scheme: light;
+}
+:root[data-skin="classic"][data-theme="dark"] {
+  --bg: #15131f;
+  --app-bg:
+    radial-gradient(60% 34% at 0% 0%, rgba(120, 70, 190, 0.35), transparent 70%),
+    radial-gradient(55% 30% at 100% 6%, rgba(60, 90, 200, 0.32), transparent 70%),
+    linear-gradient(180deg, #171427 0%, #131220 100%);
+  --card: rgba(40, 36, 62, 0.9);
+  --card-edge: rgba(255, 255, 255, 0.07);
+  --card-shadow: 0 6px 20px -10px rgba(0, 0, 0, 0.6);
+  --raised: #3a3558;
+  --ink: #f3f1ff;
+  --mute: #a5a0c2;
+  --line: rgba(160, 150, 220, 0.22);
+  --fill: rgba(160, 150, 255, 0.14);
+  --accent: #a493ff;
+  --accent-2: #7f66f5;
+  --accent-soft: rgba(164, 147, 255, 0.2);
+  --btn-bg: linear-gradient(180deg, #8f78ff, #6a4fe8);
+  --btn-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  --bubble-bg: linear-gradient(180deg, #8f78ff, #6a4fe8);
+  --title-grad: linear-gradient(90deg, #a493ff, #b05cf0);
+  --good: #3ddc84;
+  --warn: #ffb340;
+  --spy: #a493ff;
+  color-scheme: dark;
+}
+/* ===== 皮肤「夜色」（风格 1）：夜色藏青 + 金色描边的复古海报风，颜色都取自素材图 ===== */
+:root[data-skin="style1"] {
   --bg: #060a16;
+  --app-bg: #060a16 url("/art/style1/bg.webp") center / cover no-repeat;
+  --sheet-bg: linear-gradient(180deg, #111a36 0%, #0a1024 100%);
+  --sheet-edge: 0 -1px 0 0 rgba(214, 178, 100, 0.45);
   --card: rgba(12, 19, 40, 0.8);
   --card-edge: rgba(214, 178, 100, 0.26);
   --card-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.9);
+  --card-blur: blur(6px);
   --raised: #17213f;
   --ink: #f4ecd8;
   --mute: #9ea5b8;
@@ -34,54 +99,95 @@
   --accent: #e3c27a;
   --accent-2: #f4dfa4;
   --accent-soft: rgba(227, 194, 122, 0.14);
-  --btn-shadow: 0 8px 18px -10px rgba(227, 194, 122, 0.7);
+  --btn-bg: linear-gradient(180deg, #f2dc9e 0%, #d3ab58 100%);
+  --btn-ink: #1b1404;
+  --btn-shadow: 0 8px 18px -10px rgba(227, 194, 122, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --bubble-bg: #1d5a59;
+  --bubble-ink: #f4ecd8;
+  --title-grad: linear-gradient(180deg, #f8e7b4 0%, #d1a650 100%);
+  --font-display: "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+  --display-spacing: 0.08em;
   --good: #6fd0aa;
   --warn: #eaa640;
   --spy: #ef7a74;
-  --teal: #1d5a59;
   color-scheme: dark;
 }
+/* ===== 皮肤「派对」（风格 2）：奶油色底、糖果色点缀、深梅子色描边的卡通风 ===== */
+:root[data-skin="style2"] {
+  --bg: #fff5e7;
+  --app-bg: #fff5e7 url("/art/style2/bg.webp") center / cover no-repeat;
+  --sheet-bg: #fff8ee;
+  --sheet-edge: 0 -2.5px 0 0 #4a2a57;
+  --card: rgba(255, 255, 255, 0.88);
+  --card-edge: rgba(74, 42, 87, 0.22);
+  --card-shadow: 0 4px 0 -1px rgba(74, 42, 87, 0.1);
+  --card-blur: none;
+  --raised: #ffffff;
+  --ink: #3f2449;
+  --mute: #7c6a84;
+  --line: rgba(74, 42, 87, 0.14);
+  --fill: rgba(140, 100, 190, 0.1);
+  --accent: #7a48c8;
+  --accent-2: #a67be8;
+  --accent-soft: rgba(166, 123, 232, 0.18);
+  --btn-bg: #ff9d7a;
+  --btn-ink: #3f2449;
+  --btn-shadow: 0 3px 0 0 #4a2a57, inset 0 0 0 2px #4a2a57;
+  --bubble-bg: #bfe9d6;
+  --bubble-ink: #3f2449;
+  --title-grad: linear-gradient(180deg, #5b3470, #5b3470);
+  --font-display: "Yuanti SC", "PingFang SC", var(--font-sans);
+  --display-spacing: 0.04em;
+  --good: #1c8560;
+  --warn: #b5640a;
+  --spy: #b03a86;
+  color-scheme: light;
+}
 
-/* 页面背景：素材里的夜色房间（左边帘子、右下台灯） */
+/* 页面背景 */
 .app-bg {
-  background: var(--bg) url("/art/bg.webp") center / cover no-repeat;
+  background: var(--app-bg);
 }
-/* 底部弹出面板：纯色藏青，顶上一道金边 */
+/* 底部弹出面板 */
 .sheet-bg {
-  background: linear-gradient(180deg, #111a36 0%, #0a1024 100%);
-  box-shadow: 0 -1px 0 0 rgba(214, 178, 100, 0.45), 0 -18px 40px -10px rgba(0, 0, 0, 0.7);
+  background: var(--sheet-bg);
+  box-shadow: var(--sheet-edge), 0 -18px 40px -10px rgba(0, 0, 0, 0.35);
 }
-/* 卡片：半透明藏青底、金色细边 */
+/* 卡片：半透明底、细边 */
 .bg-card {
   box-shadow: var(--card-shadow), inset 0 0 0 1px var(--card-edge);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: var(--card-blur);
+  backdrop-filter: var(--card-blur);
 }
-/* 主按钮：金色，深色字 */
+/* 主按钮 */
 .btn-primary {
-  background: linear-gradient(180deg, #f2dc9e 0%, #d3ab58 100%);
-  color: #1b1404;
-  box-shadow: var(--btn-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  background: var(--btn-bg);
+  color: var(--btn-ink);
+  box-shadow: var(--btn-shadow);
 }
 .btn-primary:disabled {
   box-shadow: none;
 }
-/* 自己的聊天气泡：平民外套的那种墨绿 */
+/* 自己的聊天气泡 */
 .bubble-mine {
-  background: var(--teal);
-  color: var(--ink);
+  background: var(--bubble-bg);
+  color: var(--bubble-ink);
 }
-/* 标题文字：金色渐变 */
+/* 标题文字的渐变色 */
 .text-grad {
-  background: linear-gradient(180deg, #f8e7b4 0%, #d1a650 100%);
+  background: var(--title-grad);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
-/* 标题用衬线体，更有老海报的味道；没有中文衬线体的手机会自动用默认字体 */
+/* 标题字体：夜色用衬线体，派对用圆体；手机上没有对应字体时自动用默认字体 */
 .font-display {
-  font-family: "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
-  letter-spacing: 0.08em;
+  font-family: var(--font-display);
+  letter-spacing: var(--display-spacing);
+}
+/* 经典皮肤的表情头像：纯色扁平，只留一圈细描边把它和背景分开 */
+.avatar {
+  box-shadow: 0 0 0 2px var(--raised);
 }
 /* 聊天记录上边缘渐隐：滚上去的消息淡出，而不是被硬生生切掉一半 */
 .fade-top {
@@ -113,7 +219,7 @@ html,
 body {
   height: 100%;
   margin: 0;
-  background: var(--bg) url("/art/bg.webp") center / cover no-repeat;
+  background: var(--app-bg);
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-text-size-adjust: 100%;

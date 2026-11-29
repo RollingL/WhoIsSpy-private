@@ -8,13 +8,17 @@ import {
   MODE_KEYS,
   UNDERCOVER_CHOICES,
   OPTION_KEYS,
+  SKIN_KEYS,
+  SKINS,
   type Action,
   type AvatarChoice,
   type GameSettings,
   type OptionKey,
+  type Skin,
 } from "../shared/protocol";
 import { errorText } from "./lib/api";
 import { saveNickname } from "./lib/hooks";
+import { setThemePref, useThemePref, type ThemePref } from "./lib/skin";
 import type { RoomProps } from "./Room";
 import { AvatarChooser } from "./AvatarChooser";
 import { Avatar, Button, Card, RoleArt, Row, Sheet } from "./ui/kit";
@@ -32,6 +36,7 @@ export function SettingsSheet({
   onClose,
 }: RoomProps & { canLeaveGame: boolean; onLeaveGame: () => void; onClose: () => void }) {
   const [page, setPage] = useState<Page>("main");
+  const theme = useThemePref();
   const me = view.users.find((u) => u.id === view.me)!;
   const inGame = Boolean(view.game?.active && view.game.players.some((p) => p.id === view.me));
   const canClear = me.seat && (view.phase === "LOBBY" || view.phase === "GAME_RESULT");
@@ -102,13 +107,38 @@ export function SettingsSheet({
     );
   }
 
+  const themes: [ThemePref, string][] = [
+    ["system", "跟随系统"],
+    ["light", "浅色"],
+    ["dark", "深色"],
+  ];
   return (
     <Sheet title="设置" onClose={onClose}>
       <div className="flex flex-col gap-3 pb-2">
         <Card>
           <Row label="昵称" value={inGame ? `${me.name}（对局中不能修改）` : me.name} onClick={inGame ? undefined : () => setPage("rename")} />
           <Row label="头像" value={<Avatar id={me.id} name={me.name} size={28} />} onClick={() => setPage("avatar")} />
+          {view.skin === "classic" && (
+            <div className="flex min-h-12 items-center justify-between px-4 text-[15px]">
+              <span>明暗</span>
+              <div className="bg-fill flex rounded-lg p-0.5" role="radiogroup" aria-label="明暗">
+                {themes.map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === value}
+                    onClick={() => setThemePref(value)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium ${theme === value ? "bg-raised shadow-sm" : "text-mute"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </Card>
+        <SkinPicker conn={conn} view={view} toast={toast} />
         <GameOptions conn={conn} view={view} toast={toast} />
         <Card>
           <Row
@@ -143,7 +173,50 @@ function AvatarPicker({ conn, view, toast }: Pick<RoomProps, "conn" | "view" | "
     if (!res.ok) toast(errorText(res.err));
   };
 
-  return <AvatarChooser id={me.id} value={current} busy={busy} hint="点一下就会换上，大家马上能看到" onChange={(v) => void set(v)} />;
+  return <AvatarChooser id={me.id} name={me.name} value={current} busy={busy} hint="点一下就会换上，大家马上能看到" onChange={(v) => void set(v)} />;
+}
+
+/** 皮肤：全房间共用，有人换了所有人的界面一起变。权限和游戏设置一样 */
+function SkinPicker({ conn, view, toast }: Pick<RoomProps, "conn" | "view" | "toast">) {
+  const [busy, setBusy] = useState(false);
+  const me = view.users.find((u) => u.id === view.me)!;
+  const open = view.phase === "LOBBY" || view.phase === "GAME_RESULT";
+  const canEdit = open && me.seat;
+  const pick = async (skin: Skin) => {
+    setBusy(true);
+    const res = await conn.act({ a: "set_skin", skin });
+    setBusy(false);
+    if (!res.ok) toast(errorText(res.err));
+  };
+  return (
+    <Card className="px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-[15px]">皮肤</h3>
+        <span className="text-mute text-right text-xs">{canEdit ? "换了以后所有人一起变" : open ? "入座后才能更换" : "对局中不能更换"}</span>
+      </div>
+      <div className="bg-fill mt-2 flex rounded-lg p-0.5" role="radiogroup" aria-label="皮肤">
+        {SKIN_KEYS.map((key) => {
+          const on = view.skin === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={!canEdit || busy}
+              onClick={() => void pick(key)}
+              className={`min-h-9 flex-1 rounded-md px-1 text-[13px] font-medium ${on ? "bg-raised shadow-sm" : "text-mute"} ${canEdit ? "" : "opacity-60"}`}
+            >
+              {SKINS[key].label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-mute mt-2 text-xs" data-testid="skin-desc">
+        {SKINS[view.skin].desc}
+      </p>
+    </Card>
+  );
 }
 
 /** 游戏设置：所有人共用一份，入座玩家在大厅里可以修改 */

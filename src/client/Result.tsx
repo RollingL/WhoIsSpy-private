@@ -4,10 +4,12 @@ import { errorText } from "./lib/api";
 import { endReasonText, formatDuration, OUT_LABEL, playerName, ROLE_LABEL, ROLE_TONE, WINNER_LABEL } from "./lib/labels";
 import type { RoomProps } from "./Room";
 import { VoteList } from "./Stage";
-import { Avatar, Button, Card, Ornament, RoleArt, SeatContext } from "./ui/kit";
+import { useSkin } from "./lib/skin";
+import { Avatar, Button, Card, Mascot, Ornament, RoleArt, SeatContext } from "./ui/kit";
 
 export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { game: GameView; onClose: () => void }) {
   const result = game.result!;
+  const skin = useSkin();
   const me = view.users.find((u) => u.id === view.me);
   const mine = game.players.find((p) => p.id === view.me);
   const outOrder = game.players.filter((p) => p.out).sort((a, b) => a.out!.round - b.out!.round);
@@ -35,7 +37,7 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
       <div className="scroll-y pt-safe px-safe flex-1">
         <div className="mx-auto flex max-w-lg flex-col gap-3 pb-4">
           <header className="pt-5 pb-2 text-center">
-            {winnerRole && <RoleArt role={winnerRole} height={168} className="animate-pop mx-auto mb-2 drop-shadow-[0_14px_24px_rgba(0,0,0,0.6)]" />}
+            {skin === "classic" ? <Mascot size={84} className="animate-bob mx-auto mb-1" /> : winnerRole && <RoleArt role={winnerRole} height={168} className="animate-pop mx-auto mb-2" />}
             <p className="text-mute text-xs tracking-widest">游戏结束</p>
             <h2 className={`font-display mt-1 text-[38px] font-black ${tone}`} data-testid="winner">
               {WINNER_LABEL[result.winner]}
@@ -60,7 +62,7 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
           </header>
 
           <div className="grid grid-cols-2 gap-3">
-            <Card className="flex items-center gap-2.5 p-2.5">
+            <Card className={`flex items-center gap-2.5 p-2.5 ${skin === "classic" ? "justify-center py-3 text-center" : ""}`}>
               <RoleArt role="civilian" height={56} />
               <div className="min-w-0">
                 <p className="text-good text-xs font-semibold">平民词语</p>
@@ -69,7 +71,7 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
                 </p>
               </div>
             </Card>
-            <Card className="flex items-center gap-2.5 p-2.5">
+            <Card className={`flex items-center gap-2.5 p-2.5 ${skin === "classic" ? "justify-center py-3 text-center" : ""}`}>
               <RoleArt role="undercover" height={56} />
               <div className="min-w-0">
                 <p className="text-spy text-xs font-semibold">卧底词语</p>

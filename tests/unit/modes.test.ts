@@ -40,6 +40,24 @@ describe("玩法模式的设置", () => {
     expect(started.act("p1", { a: "set_mode", mode: "random" })).toEqual({ ok: false, err: "not_allowed" });
   });
 
+  it("皮肤：全房间共用，入座玩家在大厅里可以换，换了会通知大家", () => {
+    const room = new Room();
+    room.connect("p1");
+    room.connect("p2");
+    room.act("p1", { a: "join" });
+    expect(room.view("p2").skin).toBe("style1");
+    expect(room.act("p2", { a: "set_skin", skin: "style2" })).toEqual({ ok: false, err: "not_allowed" });
+    expect(room.act("p1", { a: "set_skin", skin: "neon" as never })).toEqual({ ok: false, err: "bad_request" });
+    expect(room.act("p1", { a: "set_skin", skin: "toString" as never })).toEqual({ ok: false, err: "bad_request" });
+    expect(room.act("p1", { a: "set_skin", skin: "style2" })).toEqual({ ok: true });
+    expect(room.view("p2").skin).toBe("style2");
+    expect(room.chat.at(-1)!.text).toBe("p1 把皮肤换成了「派对」");
+    room.state.skin = "gone" as never;
+    expect(room.view("p1").skin).toBe("style1");
+    const started = start(3, "classic");
+    expect(started.act("p1", { a: "set_skin", skin: "classic" })).toEqual({ ok: false, err: "not_allowed" });
+  });
+
   it("旧版本保存的状态与对局没有模式字段，按经典处理", () => {
     const room = start(4, "classic");
     delete room.state.mode;

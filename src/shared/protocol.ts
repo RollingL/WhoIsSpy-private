@@ -65,6 +65,17 @@ export const GAME_OPTIONS: Readonly<Record<OptionKey, { label: string; choices: 
 };
 export const OPTION_KEYS = Object.keys(GAME_OPTIONS) as OptionKey[];
 
+/** 皮肤：整套界面的外观。全房间共用一套，有人切换后所有人一起变 */
+export type Skin = "classic" | "style1" | "style2";
+export const SKINS: Readonly<Record<Skin, { label: string; desc: string }>> = {
+  classic: { label: "经典", desc: "紫色渐变，表情头像。" },
+  style1: { label: "夜色", desc: "复古海报风，人物头像。" },
+  style2: { label: "派对", desc: "奶油色卡通风，动物头像。" },
+};
+export const SKIN_KEYS = Object.keys(SKINS) as Skin[];
+/** 没人换过皮肤时用哪一套。public/theme.js 里有一份同样的默认值，要一起改 */
+export const DEFAULT_SKIN: Skin = "style1";
+
 export const GAME_MODES: Readonly<Record<GameMode, { label: string; desc: string }>> = {
   classic: { label: "经典", desc: "只有平民和卧底。" },
   blank: {
@@ -108,18 +119,21 @@ export function formatDuration(seconds: number): string {
 
 // ---------- 头像 ----------
 
-/** 可选的头像图片张数（public/art/avatar-01.webp 起）。只能增加：玩家保存的是下标 */
-export const AVATAR_COUNT = 12;
+/** 可选的头像表情。只能在末尾追加：玩家保存的是下标，改动顺序会让已选的头像变样 */
+export const AVATAR_EMOJIS = [
+  "🐶", "🐱", "🐼", "🦊", "🐯", "🐸", "🐵", "🐰", "🐷", "🐧", "🦁", "🐨",
+  "🐙", "🦄", "🐲", "👻", "🤖", "👽", "🎃", "🍉", "🍔", "⚽", "🎮", "🌟",
+] as const;
 
-/** 早期版本的头像底色，现在的头像是整张图片，不再使用；保留是为了兼容已保存的数据 */
+/** 可选的头像底色。同样只能在末尾追加 */
 export const AVATAR_COLORS = [
   "#c2553f", "#b7791f", "#3f8f5f", "#2f7f8f", "#3b6fb5", "#6b5bb5", "#a04f9a", "#8a6f4d",
   "#d0577c", "#1f9d8a", "#d98324", "#5b6770",
 ] as const;
 
 /**
- * 玩家自选的头像：emoji 是头像图片的下标（字段名沿用早期的表情头像）。
- * emoji 为 null 表示按身份自动分配一张；color 已不再使用。
+ * 玩家自选的头像：表情与底色在上面两个列表里的下标。
+ * emoji 为 null 表示显示昵称的第一个字；color 为 null 表示按身份自动分配颜色。
  */
 export interface AvatarChoice {
   emoji: number | null;
@@ -132,7 +146,7 @@ export function normalizeAvatar(raw: unknown): AvatarChoice | null {
   const { emoji, color } = raw as Record<string, unknown>;
   const index = (v: unknown, size: number): v is number | null =>
     v === null || (typeof v === "number" && Number.isInteger(v) && v >= 0 && v < size);
-  if (!index(emoji, AVATAR_COUNT) || !index(color, AVATAR_COLORS.length)) return null;
+  if (!index(emoji, AVATAR_EMOJIS.length) || !index(color, AVATAR_COLORS.length)) return null;
   return { emoji, color };
 }
 
@@ -234,6 +248,8 @@ export interface RoomView {
   settings: GameSettings;
   /** 下一局的玩法模式 */
   mode: GameMode;
+  /** 全房间共用的皮肤 */
+  skin: Skin;
   /** 下一局的卧底人数：0 表示自动。人数不够时开局会自动减少 */
   undercover: number;
   /** 我当前可以发言的频道；null 表示禁言 */
@@ -266,6 +282,7 @@ export type Action =
   | { a: "set_avatar"; emoji: number | null; color: number | null }
   /** 切换玩法模式（权限同 set_option） */
   | { a: "set_mode"; mode: GameMode }
+  | { a: "set_skin"; skin: Skin }
   /** 设置卧底人数，0 为自动（权限同 set_option） */
   | { a: "set_undercover"; count: number }
   /** 修改一项游戏设置（仅入座玩家、仅大厅或结算阶段） */

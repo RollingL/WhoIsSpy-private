@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* 设计令牌：所有颜色都走 CSS 变量，深色模式只需要换变量 */
+/* 设计令牌：所有颜色都走 CSS 变量，换一套风格只需要换变量和 public/art 里的图 */
 @theme {
   --color-bg: var(--bg);
   --color-card: var(--card);
@@ -13,6 +13,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-good: var(--good);
   --color-warn: var(--warn);
+  --color-spy: var(--spy);
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   --animate-pop: pop 0.22s ease-out;
   --animate-rise: rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -20,89 +21,67 @@
 }
 
 :root {
-  --bg: #f0ebff;
-  --bg-grad:
-    radial-gradient(60% 34% at 0% 0%, rgba(233, 196, 255, 0.75), transparent 70%),
-    radial-gradient(55% 30% at 100% 6%, rgba(176, 208, 255, 0.8), transparent 70%),
-    radial-gradient(70% 30% at 50% 100%, rgba(203, 190, 255, 0.7), transparent 70%),
-    linear-gradient(180deg, #f3eeff 0%, #eef0ff 55%, #f1ebff 100%);
-  --card: rgba(255, 255, 255, 0.86);
-  --card-edge: rgba(255, 255, 255, 0.95);
-  --card-shadow: 0 6px 20px -10px rgba(92, 70, 190, 0.35), 0 1px 2px rgba(92, 70, 190, 0.06);
-  --raised: #ffffff;
-  --ink: #26233a;
-  --mute: #6c6885;
-  --line: rgba(92, 70, 190, 0.14);
-  --fill: rgba(108, 84, 230, 0.09);
-  --accent: #6247ea;
-  --accent-2: #8b6bff;
-  --accent-soft: rgba(98, 71, 234, 0.12);
-  --btn-shadow: 0 8px 18px -8px rgba(98, 71, 234, 0.75);
-  --good: #14804a;
-  --warn: #a35f00;
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  --bg: #15131f;
-  --bg-grad:
-    radial-gradient(60% 34% at 0% 0%, rgba(120, 70, 190, 0.35), transparent 70%),
-    radial-gradient(55% 30% at 100% 6%, rgba(60, 90, 200, 0.32), transparent 70%),
-    linear-gradient(180deg, #171427 0%, #131220 100%);
-  --card: rgba(40, 36, 62, 0.9);
-  --card-edge: rgba(255, 255, 255, 0.07);
-  --card-shadow: 0 6px 20px -10px rgba(0, 0, 0, 0.6);
-  --raised: #3a3558;
-  --ink: #f3f1ff;
-  --mute: #a5a0c2;
-  --line: rgba(160, 150, 220, 0.22);
-  --fill: rgba(160, 150, 255, 0.14);
-  --accent: #a493ff;
-  --accent-2: #7f66f5;
-  --accent-soft: rgba(164, 147, 255, 0.2);
-  --btn-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.7);
-  --good: #3ddc84;
-  --warn: #ffb340;
+  /* 「风格 1」：夜色藏青 + 金色描边的复古海报风，颜色都取自素材图 */
+  --bg: #060a16;
+  --card: rgba(12, 19, 40, 0.8);
+  --card-edge: rgba(214, 178, 100, 0.26);
+  --card-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.9);
+  --raised: #17213f;
+  --ink: #f4ecd8;
+  --mute: #9ea5b8;
+  --line: rgba(214, 178, 100, 0.17);
+  --fill: rgba(176, 194, 255, 0.09);
+  --accent: #e3c27a;
+  --accent-2: #f4dfa4;
+  --accent-soft: rgba(227, 194, 122, 0.14);
+  --btn-shadow: 0 8px 18px -10px rgba(227, 194, 122, 0.7);
+  --good: #6fd0aa;
+  --warn: #eaa640;
+  --spy: #ef7a74;
+  --teal: #1d5a59;
   color-scheme: dark;
 }
 
-/* 页面背景：柔和的渐变加几团光晕 */
+/* 页面背景：素材里的夜色房间（左边帘子、右下台灯） */
 .app-bg {
-  background: var(--bg-grad), var(--bg);
+  background: var(--bg) url("/art/bg.webp") center / cover no-repeat;
 }
-/* 卡片：半透明白底、细边、柔和投影 */
+/* 底部弹出面板：纯色藏青，顶上一道金边 */
+.sheet-bg {
+  background: linear-gradient(180deg, #111a36 0%, #0a1024 100%);
+  box-shadow: 0 -1px 0 0 rgba(214, 178, 100, 0.45), 0 -18px 40px -10px rgba(0, 0, 0, 0.7);
+}
+/* 卡片：半透明藏青底、金色细边 */
 .bg-card {
   box-shadow: var(--card-shadow), inset 0 0 0 1px var(--card-edge);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
-/* 主按钮：紫色渐变 */
+/* 主按钮：金色，深色字 */
 .btn-primary {
-  background: linear-gradient(180deg, var(--accent-2), var(--accent));
-  color: #fff;
-  box-shadow: var(--btn-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-:root[data-theme="dark"] .btn-primary {
-  background: linear-gradient(180deg, #8f78ff, #6a4fe8);
+  background: linear-gradient(180deg, #f2dc9e 0%, #d3ab58 100%);
+  color: #1b1404;
+  box-shadow: var(--btn-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 .btn-primary:disabled {
   box-shadow: none;
 }
-/* 自己的聊天气泡 */
+/* 自己的聊天气泡：平民外套的那种墨绿 */
 .bubble-mine {
-  background: linear-gradient(180deg, var(--accent-2), var(--accent));
-  color: #fff;
+  background: var(--teal);
+  color: var(--ink);
 }
-:root[data-theme="dark"] .bubble-mine {
-  background: linear-gradient(180deg, #8f78ff, #6a4fe8);
-}
-/* 标题文字的渐变色 */
+/* 标题文字：金色渐变 */
 .text-grad {
-  background: linear-gradient(90deg, var(--accent), #b05cf0);
+  background: linear-gradient(180deg, #f8e7b4 0%, #d1a650 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
-/* 头像：纯色扁平，只留一圈细描边把它和背景分开 */
-.avatar {
-  box-shadow: 0 0 0 2px var(--raised);
+/* 标题用衬线体，更有老海报的味道；没有中文衬线体的手机会自动用默认字体 */
+.font-display {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+  letter-spacing: 0.08em;
 }
 /* 聊天记录上边缘渐隐：滚上去的消息淡出，而不是被硬生生切掉一半 */
 .fade-top {
@@ -134,7 +113,7 @@ html,
 body {
   height: 100%;
   margin: 0;
-  background: var(--bg-grad), var(--bg);
+  background: var(--bg) url("/art/bg.webp") center / cover no-repeat;
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-text-size-adjust: 100%;

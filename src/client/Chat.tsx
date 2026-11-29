@@ -79,7 +79,7 @@ export function Chat({ conn, view, chat }: RoomProps) {
         <button
           type="button"
           onClick={() => toBottom(true)}
-          className="bg-accent animate-pop absolute right-3 bottom-16 rounded-full px-3 py-1.5 text-xs font-semibold text-white shadow-lg"
+          className="bg-accent animate-pop absolute right-3 bottom-16 text-bg rounded-full px-3 py-1.5 text-xs font-semibold shadow-lg"
           data-testid="unread"
         >
           {unread} 条新消息 ↓

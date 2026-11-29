@@ -76,7 +76,7 @@
 | `rename` | `name` | 改名 |
 | `play_again` | — | 结算页回到大厅 |
 | `chat` | `text` | 发聊天（发到哪个频道由服务端决定） |
-| `set_avatar` | `emoji`, `color` | 更换自己的头像：两个值分别是 `AVATAR_EMOJIS`、`AVATAR_COLORS` 里的下标，`null` 表示默认（昵称首字 / 自动配色）。随时可用；保存在会话里，重新进入房间后仍然有效；通过视图里每个用户的 `avatar` 字段下发 |
+| `set_avatar` | `emoji`, `color` | 更换自己的头像：`emoji` 是头像图片的下标（0 到 `AVATAR_COUNT - 1`），`null` 表示自动分配；`color` 已不再使用，传 `null`。随时可用；保存在会话里，重新进入房间后仍然有效；通过视图里每个用户的 `avatar` 字段下发 |
 | `set_mode` | `mode` | 切换玩法模式：`classic` / `blank` / `random`。权限同 `set_option`；当前值在视图的 `mode` 字段。对局视图里 `mode` 是开局时的模式，`variant` 是实际配置（随机模式下结束后才下发），`myWord` 为空字符串表示没有拿到词 |
 | `clear_chat` | 无 | 清空所有人的聊天记录，只留下一条系统提示。仅入座玩家、仅大厅或结算阶段；服务端随后下发 `history` |
 | `set_undercover` | `count` | 指定卧底人数：`0`（自动）～`3`。权限同 `set_option`；当前值在视图的 `undercover` 字段，人数不够时开局自动减少 |

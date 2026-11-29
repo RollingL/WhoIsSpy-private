@@ -1,4 +1,4 @@
-/** 设置面板：改名、主题、游戏设置、规则、添加到主屏幕说明、版本信息 */
+/** 设置面板：改名、头像、游戏设置、规则、添加到主屏幕说明、版本信息 */
 import { useState, type FormEvent } from "react";
 import {
   formatDuration,
@@ -14,10 +14,10 @@ import {
   type OptionKey,
 } from "../shared/protocol";
 import { errorText } from "./lib/api";
-import { saveNickname, setThemePref, useThemePref, type ThemePref } from "./lib/hooks";
+import { saveNickname } from "./lib/hooks";
 import type { RoomProps } from "./Room";
 import { AvatarChooser } from "./AvatarChooser";
-import { Avatar, Button, Card, Row, Sheet } from "./ui/kit";
+import { Avatar, Button, Card, RoleArt, Row, Sheet } from "./ui/kit";
 
 declare const __APP_VERSION__: string;
 
@@ -32,7 +32,6 @@ export function SettingsSheet({
   onClose,
 }: RoomProps & { canLeaveGame: boolean; onLeaveGame: () => void; onClose: () => void }) {
   const [page, setPage] = useState<Page>("main");
-  const theme = useThemePref();
   const me = view.users.find((u) => u.id === view.me)!;
   const inGame = Boolean(view.game?.active && view.game.players.some((p) => p.id === view.me));
   const canClear = me.seat && (view.phase === "LOBBY" || view.phase === "GAME_RESULT");
@@ -103,34 +102,12 @@ export function SettingsSheet({
     );
   }
 
-  const themes: [ThemePref, string][] = [
-    ["system", "跟随系统"],
-    ["light", "浅色"],
-    ["dark", "深色"],
-  ];
   return (
     <Sheet title="设置" onClose={onClose}>
       <div className="flex flex-col gap-3 pb-2">
         <Card>
           <Row label="昵称" value={inGame ? `${me.name}（对局中不能修改）` : me.name} onClick={inGame ? undefined : () => setPage("rename")} />
           <Row label="头像" value={<Avatar id={me.id} name={me.name} size={28} />} onClick={() => setPage("avatar")} />
-          <div className="flex min-h-12 items-center justify-between px-4 text-[15px]">
-            <span>主题</span>
-            <div className="bg-fill flex rounded-lg p-0.5" role="radiogroup" aria-label="主题">
-              {themes.map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={theme === value}
-                  onClick={() => setThemePref(value)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium ${theme === value ? "bg-raised shadow-sm" : "text-mute"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
         </Card>
         <GameOptions conn={conn} view={view} toast={toast} />
         <Card>
@@ -153,7 +130,7 @@ export function SettingsSheet({
   );
 }
 
-/** 头像挑选：表情 + 底色，点一下立即生效，其他人马上能看到 */
+/** 头像挑选：点一下立即生效，其他人马上能看到 */
 function AvatarPicker({ conn, view, toast }: Pick<RoomProps, "conn" | "view" | "toast">) {
   const me = view.users.find((u) => u.id === view.me)!;
   const current: AvatarChoice = me.avatar ?? { emoji: null, color: null };
@@ -166,7 +143,7 @@ function AvatarPicker({ conn, view, toast }: Pick<RoomProps, "conn" | "view" | "
     if (!res.ok) toast(errorText(res.err));
   };
 
-  return <AvatarChooser id={me.id} name={me.name} value={current} busy={busy} hint="点一下就会换上，大家马上能看到" onChange={(v) => void set(v)} />;
+  return <AvatarChooser id={me.id} value={current} busy={busy} hint="点一下就会换上，大家马上能看到" onChange={(v) => void set(v)} />;
 }
 
 /** 游戏设置：所有人共用一份，入座玩家在大厅里可以修改 */
@@ -362,6 +339,21 @@ function Rules({ settings }: { settings: GameSettings }) {
   ];
   return (
     <div className="flex flex-col gap-4 pb-2 text-[15px] leading-relaxed">
+      <div className="grid grid-cols-3 gap-2 text-center text-xs" aria-hidden>
+        {(
+          [
+            ["civilian", "平民", "拿到同一个词"],
+            ["undercover", "卧底", "词语略有不同"],
+            ["blank", "白板", "什么词都没有"],
+          ] as const
+        ).map(([role, name, note]) => (
+          <div key={role} className="flex flex-col items-center gap-1">
+            <RoleArt role={role} height={96} />
+            <span className="text-ink text-sm font-semibold">{name}</span>
+            <span className="text-mute">{note}</span>
+          </div>
+        ))}
+      </div>
       {sections.map(([title, items]) => (
         <section key={title}>
           <h3 className="mb-1 font-semibold">{title}</h3>

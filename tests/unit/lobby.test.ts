@@ -268,7 +268,7 @@ describe("头像", () => {
   it("超出范围或格式不对的值被拒绝", () => {
     const room = lobby(1);
     for (const bad of [
-      { emoji: 24, color: null },
+      { emoji: 12, color: null },
       { emoji: -1, color: null },
       { emoji: 1.5, color: null },
       { emoji: "🐶", color: null },

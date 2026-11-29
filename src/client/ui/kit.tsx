@@ -1,6 +1,6 @@
 /** 基础 UI 组件：按钮、底部面板、头像等 */
 import { createContext, useContext, useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { AVATAR_COLORS, AVATAR_EMOJIS, type AvatarChoice } from "../../shared/protocol";
+import { AVATAR_COUNT, type AvatarChoice, type Role } from "../../shared/protocol";
 
 type Variant = "primary" | "soft" | "plain" | "danger";
 
@@ -34,15 +34,16 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose]);
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="关闭" className="animate-fade absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="animate-rise app-bg relative flex max-h-[88%] flex-col rounded-t-3xl shadow-2xl">
+      <button type="button" aria-label="关闭" className="animate-fade absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="animate-rise sheet-bg relative flex max-h-[88%] flex-col rounded-t-3xl shadow-2xl">
         <div className="flex shrink-0 items-center justify-between px-4 pt-3 pb-2">
           <h2 className="text-[17px] font-semibold">{title}</h2>
           <button type="button" onClick={onClose} className="bg-fill text-mute grid size-8 place-items-center rounded-full text-lg leading-none" aria-label="关闭">
             ×
           </button>
         </div>
-        <div className="scroll-y pb-safe px-4">{children}</div>
+        {/* key：换页（如设置 → 规则）时滚动位置回到顶部 */}
+        <div key={title} className="scroll-y pb-safe px-4">{children}</div>
       </div>
     </div>
   );
@@ -64,7 +65,7 @@ export function Confirm({
 }) {
   return (
     <div className="absolute inset-0 z-50 grid place-items-center px-8" role="alertdialog" aria-modal="true" aria-label={title}>
-      <div className="animate-fade absolute inset-0 bg-black/40" onClick={onCancel} />
+      <div className="animate-fade absolute inset-0 bg-black/60" onClick={onCancel} />
       <div className="animate-pop bg-card relative w-full max-w-xs rounded-2xl p-5 text-center shadow-2xl">
         <h2 className="text-[17px] font-semibold">{title}</h2>
         <p className="text-mute mt-2 text-sm leading-relaxed">{body}</p>
@@ -82,25 +83,29 @@ export function Confirm({
 /** 房间里每个人自选的头像（用户 ID → 选择）。由 Room 提供，Avatar 组件按 ID 自己查，调用处不用关心 */
 export const AvatarContext = createContext<ReadonlyMap<string, AvatarChoice>>(new Map());
 
-/** 没选底色时，按用户 ID 固定分配一个颜色 */
-export function autoColor(id: string): string {
+/** 没挑头像时，按用户 ID 固定分配一张 */
+export function autoAvatar(id: string): number {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-  return AVATAR_COLORS[hash % 8]!;
+  return hash % AVATAR_COUNT;
 }
 
-/** 玩家序号（用户 ID → 几号），由房间提供；头像右上角会显示 */
+export function avatarSrc(index: number): string {
+  return `/art/avatar-${String(index + 1).padStart(2, "0")}.webp`;
+}
+
+/** 玩家序号（用户 ID → 几号），由房间提供；头像右下角会显示 */
 export const SeatContext = createContext<ReadonlyMap<string, number>>(new Map());
 
 export function Avatar({
   id,
-  name,
   size = 36,
   dim = false,
   choice,
 }: {
   id: string;
-  name: string;
+  /** 昵称：头像是装饰性的图片，这里只是让调用处读起来清楚 */
+  name?: string;
   size?: number;
   dim?: boolean;
   /** 直接指定头像（预览用）；不传则按 ID 查房间里的选择 */
@@ -109,20 +114,30 @@ export function Avatar({
   const chosen = useContext(AvatarContext).get(id);
   const seat = useContext(SeatContext).get(id);
   const avatar = choice === undefined ? chosen : choice;
-  const emoji = avatar?.emoji != null ? AVATAR_EMOJIS[avatar.emoji] : undefined;
-  const color = avatar?.color != null ? AVATAR_COLORS[avatar.color] : undefined;
+  // 还没有身份（昵称页）又没挑头像时，显示一个问号占位
+  const index = avatar?.emoji ?? (id ? autoAvatar(id) : null);
   return (
     <span
       aria-hidden
-      className={`avatar relative grid shrink-0 place-items-center rounded-full font-semibold text-white ${dim ? "opacity-35 grayscale" : ""}`}
-      style={{ width: size, height: size, fontSize: size * (emoji ? 0.58 : 0.44), lineHeight: 1, background: color ?? autoColor(id) }}
+      data-avatar={index === null ? "auto" : index + 1}
+      className={`relative grid shrink-0 place-items-center rounded-full ${dim ? "opacity-40 grayscale" : ""}`}
+      style={{ width: size, height: size }}
     >
-      {emoji ?? Array.from(name)[0]}
+      {index === null ? (
+        <span
+          className="border-accent/60 text-accent bg-raised grid size-full place-items-center rounded-full border font-semibold"
+          style={{ fontSize: size * 0.46, lineHeight: 1 }}
+        >
+          ?
+        </span>
+      ) : (
+        <img src={avatarSrc(index)} alt="" width={size} height={size} draggable={false} className="size-full rounded-full" />
+      )}
       {seat !== undefined && choice === undefined && (
         <span
           data-testid="seat-no"
-          className="bg-raised text-accent tnum absolute -right-1 -bottom-0.5 grid place-items-center rounded-full font-semibold"
-          style={{ minWidth: Math.max(13, size * 0.36), height: Math.max(13, size * 0.36), fontSize: Math.max(9, size * 0.25), padding: "0 2px" }}
+          className="bg-bg text-accent border-accent/50 tnum absolute -right-1 -bottom-0.5 grid place-items-center rounded-full border font-semibold"
+          style={{ minWidth: Math.max(14, size * 0.38), height: Math.max(14, size * 0.38), fontSize: Math.max(9, size * 0.25), padding: "0 2px" }}
         >
           {seat}
         </span>
@@ -156,56 +171,19 @@ export function Row({ label, value, onClick }: { label: string; value?: ReactNod
   );
 }
 
-/**
- * 吉祥物：戴礼帽和墨镜的小卧底，旁边两个看热闹的小团子。原创矢量图，随主题色变化。
- * 纯装饰，读屏忽略。
- */
-export function Mascot({ size = 96, friends = true, className = "" }: { size?: number; friends?: boolean; className?: string }) {
+/** 身份图：卧底、平民、白板三张拱形徽章（素材图）。纯装饰，读屏忽略 */
+export function RoleArt({ role, height, className = "" }: { role: Role; height: number; className?: string }) {
+  return <img src={`/art/role-${role}.webp`} alt="" aria-hidden draggable={false} height={height} style={{ height, width: "auto" }} className={`shrink-0 ${className}`} />;
+}
+
+/** 金色的小分隔线，中间一颗四角星，和身份图底部的花纹呼应 */
+export function Ornament({ className = "" }: { className?: string }) {
   return (
-    <svg
-      aria-hidden
-      className={className}
-      width={friends ? size * 1.5 : size}
-      height={size}
-      viewBox={friends ? "0 0 180 120" : "30 0 120 120"}
-      fill="none"
-    >
-      {friends && (
-        <>
-          <g>
-            <ellipse cx="34" cy="86" rx="24" ry="22" fill="#5aa2ff" />
-            <circle cx="26" cy="82" r="3" fill="#1d2a55" />
-            <circle cx="42" cy="82" r="3" fill="#1d2a55" />
-            <path d="M27 91q7 7 14 0" stroke="#1d2a55" strokeWidth="2.6" strokeLinecap="round" />
-            <path d="M16 56l-5-9M27 52l-1-10M38 54l4-9" stroke="#ffc83d" strokeWidth="4" strokeLinecap="round" />
-          </g>
-          <g>
-            <ellipse cx="150" cy="88" rx="22" ry="20" fill="#ff7b86" />
-            <path d="M140 84l7 3-7 3M160 84l-7 3 7 3" stroke="#5b1a26" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M144 95q6 5 12 0" stroke="#5b1a26" strokeWidth="2.4" strokeLinecap="round" />
-            <path d="M160 60l5-8M148 57l1-9" stroke="#ffc83d" strokeWidth="4" strokeLinecap="round" />
-          </g>
-        </>
-      )}
-      {/* 风衣 */}
-      <path d="M52 120c0-24 14-38 38-38s38 14 38 38z" fill="#2e2a44" />
-      <path d="M72 86l18 22 18-22-6-6H78z" fill="#3d3860" />
-      <path d="M66 92l12-12 12 28zM114 92l-12-12-12 28z" fill="#262238" />
-      {/* 脸 */}
-      <ellipse cx="90" cy="62" rx="27" ry="25" fill="#ffd9bd" />
-      <path d="M82 78q8 5 16 0" stroke="#8a4b3a" strokeWidth="2.6" strokeLinecap="round" />
-      {/* 墨镜 */}
-      <rect x="64" y="52" width="23" height="15" rx="7" fill="#15131f" />
-      <rect x="93" y="52" width="23" height="15" rx="7" fill="#15131f" />
-      <path d="M86 57h8" stroke="#15131f" strokeWidth="3" />
-      <path d="M69 56l6-2M98 56l6-2" stroke="#fff" strokeOpacity=".55" strokeWidth="2.4" strokeLinecap="round" />
-      {/* 礼帽 */}
-      <ellipse cx="90" cy="42" rx="44" ry="9" fill="#2e2a44" />
-      <path d="M60 42c0-22 8-34 30-34s30 12 30 34z" fill="#3d3860" />
-      <path d="M60 34h60v8H60z" fill="var(--accent-2, #8b6bff)" />
-      {/* 问号 */}
-      <path d="M134 22c0-8 14-9 14 0 0 6-7 6-7 13" stroke="var(--accent-2, #8b6bff)" strokeWidth="5" strokeLinecap="round" />
-      <circle cx="141" cy="44" r="3.2" fill="var(--accent-2, #8b6bff)" />
+    <svg aria-hidden className={className} width="150" height="14" viewBox="0 0 150 14" fill="var(--accent)">
+      <path d="M75 0l2.4 4.6L82 7l-4.6 2.4L75 14l-2.4-4.6L68 7l4.6-2.4z" />
+      <path d="M62 7L18 5.6v2.8zM88 7l44-1.4v2.8z" />
+      <circle cx="10" cy="7" r="1.8" />
+      <circle cx="140" cy="7" r="1.8" />
     </svg>
   );
 }

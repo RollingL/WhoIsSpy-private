@@ -12,46 +12,6 @@ export function useCountdown(endsAt: number | null, clockOffset: number): number
   return Math.max(0, Math.ceil((endsAt - (Date.now() + clockOffset)) / 1000));
 }
 
-// ---------- 主题 ----------
-
-export type ThemePref = "system" | "light" | "dark";
-const themeListeners = new Set<() => void>();
-const media = window.matchMedia("(prefers-color-scheme: dark)");
-
-function readPref(): ThemePref {
-  try {
-    const v = localStorage.getItem("theme");
-    return v === "light" || v === "dark" ? v : "system";
-  } catch {
-    return "system";
-  }
-}
-
-function applyTheme(): void {
-  const pref = readPref();
-  const dark = pref === "dark" || (pref === "system" && media.matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#171427" : "#f3eeff");
-}
-media.addEventListener("change", applyTheme);
-
-export function setThemePref(pref: ThemePref): void {
-  try {
-    localStorage.setItem("theme", pref);
-  } catch {
-    /* 隐私模式下忽略 */
-  }
-  applyTheme();
-  for (const fn of themeListeners) fn();
-}
-
-export function useThemePref(): ThemePref {
-  return useSyncExternalStore((fn) => {
-    themeListeners.add(fn);
-    return () => themeListeners.delete(fn);
-  }, readPref);
-}
-
 // ---------- 视口（iOS 虚拟键盘适配） ----------
 
 /**

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { MAX_PLAYERS, type ChatMessage, type GameView, type RoomView } from "../shared/protocol";
+import { AVATAR_COUNT, MAX_PLAYERS, type AvatarChoice, type ChatMessage, type GameView, type RoomView } from "../shared/protocol";
 import { Chat } from "./Chat";
 import { errorText } from "./lib/api";
 import type { RoomConnection, Snapshot } from "./lib/connection";
@@ -8,7 +8,7 @@ import { PHASE_LABEL, ROLE_LABEL, seatNumbers } from "./lib/labels";
 import { ResultView } from "./Result";
 import { SettingsSheet } from "./Sheets";
 import { Stage } from "./Stage";
-import { Avatar, AvatarContext, Confirm, Mascot, SeatContext } from "./ui/kit";
+import { autoAvatar, Avatar, AvatarContext, Confirm, RoleArt, SeatContext } from "./ui/kit";
 
 export interface RoomProps {
   conn: RoomConnection;
@@ -31,7 +31,25 @@ export function Room({ conn, snap }: { conn: RoomConnection; snap: Snapshot }) {
   const endedGameId = game?.result ? game.id : null;
   useEffect(() => setResultOpen(endedGameId !== null && view.phase === "GAME_RESULT"), [endedGameId]);
   const remaining = useCountdown(view.endsAt, snap.clockOffset);
-  const avatars = useMemo(() => new Map(view.users.flatMap((u) => (u.avatar ? [[u.id, u.avatar] as const] : []))), [view.users]);
+  // 每个人用哪张头像：自己挑过的优先；没挑的自动分一张，并尽量避开别人已经在用的
+  const avatars = useMemo(() => {
+    const map = new Map<string, AvatarChoice>();
+    const used = new Set<number>();
+    for (const u of view.users) {
+      if (u.avatar?.emoji != null) {
+        map.set(u.id, u.avatar);
+        used.add(u.avatar.emoji);
+      }
+    }
+    for (const u of view.users) {
+      if (map.has(u.id)) continue;
+      let index = autoAvatar(u.id);
+      for (let i = 0; i < AVATAR_COUNT && used.has(index); i++) index = (index + 1) % AVATAR_COUNT;
+      used.add(index);
+      map.set(u.id, { emoji: index, color: null });
+    }
+    return map;
+  }, [view.users]);
   const seats = useMemo(() => seatNumbers(view), [view]);
   const updateReady = useUpdateReady();
 
@@ -59,8 +77,8 @@ export function Room({ conn, snap }: { conn: RoomConnection; snap: Snapshot }) {
       {/* 有弹层时，底下的界面对触摸与读屏都不可操作 */}
       <div className="flex min-h-0 flex-1 flex-col" inert={showResult || settings || confirmLeave}>
       <header className="pt-safe px-safe flex shrink-0 items-center gap-2 pb-2">
-        <Mascot size={34} friends={false} className="kbd-hide -mr-1 shrink-0" />
-        <h1 className="text-grad text-[19px] font-black tracking-tight">谁是卧底</h1>
+        <RoleArt role="undercover" height={36} className="kbd-hide" />
+        <h1 className="text-grad font-display text-[20px] font-black">谁是卧底</h1>
         <span className="bg-accent-soft text-accent rounded-full px-2.5 py-1 text-xs font-bold" data-testid="phase">
           {game?.active && game.round > 0 ? `第 ${game.round} 轮 · ` : ""}
           {PHASE_LABEL[view.phase]}
@@ -92,7 +110,7 @@ export function Room({ conn, snap }: { conn: RoomConnection; snap: Snapshot }) {
       </header>
 
       {!online && (
-        <div role="status" className="bg-warn px-4 py-1.5 text-center text-xs font-medium text-white">
+        <div role="status" className="bg-warn text-bg px-4 py-1.5 text-center text-xs font-medium">
           网络连接中断，正在重新连接…
         </div>
       )}

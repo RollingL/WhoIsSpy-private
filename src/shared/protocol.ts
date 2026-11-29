@@ -108,21 +108,18 @@ export function formatDuration(seconds: number): string {
 
 // ---------- 头像 ----------
 
-/** 可选的头像表情。只能在末尾追加：玩家保存的是下标，改动顺序会让已选的头像变样 */
-export const AVATAR_EMOJIS = [
-  "🐶", "🐱", "🐼", "🦊", "🐯", "🐸", "🐵", "🐰", "🐷", "🐧", "🦁", "🐨",
-  "🐙", "🦄", "🐲", "👻", "🤖", "👽", "🎃", "🍉", "🍔", "⚽", "🎮", "🌟",
-] as const;
+/** 可选的头像图片张数（public/art/avatar-01.webp 起）。只能增加：玩家保存的是下标 */
+export const AVATAR_COUNT = 12;
 
-/** 可选的头像底色。同样只能在末尾追加 */
+/** 早期版本的头像底色，现在的头像是整张图片，不再使用；保留是为了兼容已保存的数据 */
 export const AVATAR_COLORS = [
   "#c2553f", "#b7791f", "#3f8f5f", "#2f7f8f", "#3b6fb5", "#6b5bb5", "#a04f9a", "#8a6f4d",
   "#d0577c", "#1f9d8a", "#d98324", "#5b6770",
 ] as const;
 
 /**
- * 玩家自选的头像：表情与底色在上面两个列表里的下标。
- * emoji 为 null 表示显示昵称的第一个字；color 为 null 表示按身份自动分配颜色。
+ * 玩家自选的头像：emoji 是头像图片的下标（字段名沿用早期的表情头像）。
+ * emoji 为 null 表示按身份自动分配一张；color 已不再使用。
  */
 export interface AvatarChoice {
   emoji: number | null;
@@ -135,7 +132,7 @@ export function normalizeAvatar(raw: unknown): AvatarChoice | null {
   const { emoji, color } = raw as Record<string, unknown>;
   const index = (v: unknown, size: number): v is number | null =>
     v === null || (typeof v === "number" && Number.isInteger(v) && v >= 0 && v < size);
-  if (!index(emoji, AVATAR_EMOJIS.length) || !index(color, AVATAR_COLORS.length)) return null;
+  if (!index(emoji, AVATAR_COUNT) || !index(color, AVATAR_COLORS.length)) return null;
   return { emoji, color };
 }
 

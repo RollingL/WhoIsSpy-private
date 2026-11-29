@@ -131,7 +131,8 @@ test("聊天：自动滚动、翻看历史时不跳动并提示未读、XSS 内�
   const evil = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
   await say(a, evil);
   await expect(log).toContainText(evil);
-  expect(await log.locator("img, script").count()).toBe(0);
+  // 聊天里唯一允许出现的图片是头像（都在 /art/ 下）
+  expect(await log.locator('img:not([src^="/art/avatar-"]), script').count()).toBe(0);
   expect(dialog).toBe(false);
 
   // 系统消息与用户消息在结构上有区分；消息带有昵称与时间

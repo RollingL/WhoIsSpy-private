@@ -37,8 +37,8 @@ export function NameScreen({
         <div className="mb-3 flex flex-col items-center gap-2">
           <RoleArt role="undercover" height={176} className="kbd-hide animate-pop drop-shadow-[0_14px_24px_rgba(0,0,0,0.6)]" />
           <h1 className="text-grad font-display mt-1 text-[38px] font-black">谁是卧底</h1>
-          <Ornament />
-          <p className="text-mute mt-1 text-sm">取个昵称，马上和朋友开一局</p>
+          <Ornament className="kbd-hide" />
+          <p className="text-mute kbd-hide mt-1 text-sm">取个昵称，马上和朋友开一局</p>
         </div>
         <button
           type="button"

@@ -191,7 +191,8 @@ test.describe("头像", () => {
     await expect(mineOnB).toHaveText("🦊");
     await expect(mineOnB).toHaveCSS("background-color", "rgb(59, 111, 181)");
     await a.getByRole("button", { name: "加入游戏" }).click();
-    await expect(b.getByTestId("player-小明").locator("span[aria-hidden]").first()).toHaveText("🦊");
+    // 入座后头像角上多了序号
+    await expect(b.getByTestId("player-小明").locator("span[aria-hidden]").first()).toHaveText("🦊1");
 
     // 离开足够久被移出房间，再回来：头像还在
     await a.goto("about:blank");
@@ -322,4 +323,38 @@ test.describe("PWA", () => {
     await page.getByRole("button", { name: "重试" }).click();
     await expect(page.getByTestId("stage")).toBeVisible();
   });
+});
+
+test("玩家序号与清空聊天记录", async ({ join }) => {
+  const a = await join("小明");
+  const b = await join("阿强");
+  const w = await join("观众");
+  await a.getByRole("button", { name: "加入游戏" }).click();
+  await b.getByRole("button", { name: "加入游戏" }).click();
+
+  // 入座后头像上有序号；聊天里昵称前带序号，旁观者没有
+  await expect(w.getByTestId("player-小明").getByTestId("seat-no")).toHaveText("1");
+  await expect(w.getByTestId("player-阿强").getByTestId("seat-no")).toHaveText("2");
+  await say(b, "我是二号");
+  await say(w, "我在旁观");
+  await expect(a.getByTestId("chat-log")).toContainText("2号 阿强");
+  await expect(a.getByTestId("chat-log")).not.toContainText("号 观众");
+
+  // 旁观者不能清空
+  await w.getByRole("button", { name: "设置" }).click();
+  await expect(w.getByText("入座后才能使用")).toBeVisible();
+  await w.getByRole("button", { name: "关闭" }).last().click();
+
+  // 入座玩家清空：所有人的记录都没了，只留下提示
+  await a.getByRole("button", { name: "设置" }).click();
+  await a.getByRole("button", { name: "清空聊天记录" }).click();
+  await a.getByRole("button", { name: "清空", exact: true }).click();
+  for (const p of [a, b, w]) {
+    await expect(p.getByTestId("chat-log")).toContainText("小明 清空了聊天记录");
+    await expect(p.getByTestId("chat-log")).not.toContainText("我是二号");
+  }
+  // 刷新后也不会回来
+  await b.reload();
+  await expect(b.getByTestId("chat-log")).toContainText("小明 清空了聊天记录");
+  await expect(b.getByTestId("chat-log")).not.toContainText("我是二号");
 });

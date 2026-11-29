@@ -4,11 +4,11 @@ import { Chat } from "./Chat";
 import { errorText } from "./lib/api";
 import type { RoomConnection, Snapshot } from "./lib/connection";
 import { applyUpdate, useCountdown, useUpdateReady } from "./lib/hooks";
-import { PHASE_LABEL, ROLE_LABEL } from "./lib/labels";
+import { PHASE_LABEL, ROLE_LABEL, seatNumbers } from "./lib/labels";
 import { ResultView } from "./Result";
 import { SettingsSheet } from "./Sheets";
 import { Stage } from "./Stage";
-import { Avatar, AvatarContext, Confirm } from "./ui/kit";
+import { Avatar, AvatarContext, Confirm, SeatContext } from "./ui/kit";
 
 export interface RoomProps {
   conn: RoomConnection;
@@ -32,6 +32,7 @@ export function Room({ conn, snap }: { conn: RoomConnection; snap: Snapshot }) {
   useEffect(() => setResultOpen(endedGameId !== null && view.phase === "GAME_RESULT"), [endedGameId]);
   const remaining = useCountdown(view.endsAt, snap.clockOffset);
   const avatars = useMemo(() => new Map(view.users.flatMap((u) => (u.avatar ? [[u.id, u.avatar] as const] : []))), [view.users]);
+  const seats = useMemo(() => seatNumbers(view), [view]);
   const updateReady = useUpdateReady();
 
   useEffect(() => {
@@ -53,6 +54,7 @@ export function Room({ conn, snap }: { conn: RoomConnection; snap: Snapshot }) {
 
   return (
     <AvatarContext.Provider value={avatars}>
+    <SeatContext.Provider value={seats}>
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* 有弹层时，底下的界面对触摸与读屏都不可操作 */}
       <div className="flex min-h-0 flex-1 flex-col" inert={showResult || settings || confirmLeave}>
@@ -144,6 +146,7 @@ export function Room({ conn, snap }: { conn: RoomConnection; snap: Snapshot }) {
         </div>
       )}
     </div>
+    </SeatContext.Provider>
     </AvatarContext.Provider>
   );
 }

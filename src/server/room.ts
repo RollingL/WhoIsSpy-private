@@ -483,7 +483,7 @@ function parseClientMessage(raw: string): { id: string; action: Action } | null 
   const g = m.g as string;
   const seq = m.seq as number;
   let action: Action | null = null;
-  if (a === "join" || a === "leave" || a === "play_again") action = { a };
+  if (a === "join" || a === "leave" || a === "play_again" || a === "clear_chat") action = { a };
   else if (a === "ready" && typeof m.on === "boolean") action = { a, on: m.on };
   else if (a === "rename" && str(m.name)) action = { a, name: m.name };
   else if (a === "chat" && str(m.text)) action = { a, text: m.text };

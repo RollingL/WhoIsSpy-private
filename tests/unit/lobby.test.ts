@@ -287,3 +287,32 @@ describe("头像", () => {
     expect(room.state.users.late!.avatar).toEqual({ emoji: 5, color: 2 });
   });
 });
+
+describe("清空聊天记录", () => {
+  it("入座玩家在大厅可以清空，并留下一条系统提示；旁观者与对局中不行", () => {
+    const room = new Room();
+    room.connect("p1");
+    room.connect("w");
+    room.act("p1", { a: "join" });
+    expect(room.act("w", { a: "clear_chat" })).toEqual({ ok: false, err: "not_allowed" });
+    const e = room.engine();
+    expect(e.act("p1", { a: "clear_chat" }, room.now)).toEqual({ ok: true });
+    expect(e.purgeChat).toBe(true);
+    expect(e.chat.map((m) => m.text)).toEqual(["p1 清空了聊天记录"]);
+
+    const started = Room.started(3);
+    expect(started.act("p1", { a: "clear_chat" })).toEqual({ ok: false, err: "not_allowed" });
+  });
+});
+
+describe("玩家序号", () => {
+  it("对局里的玩家顺序与大厅入座顺序一致，和身份无关", () => {
+    const orders = new Set<string>();
+    for (let seed = 1; seed <= 20; seed++) {
+      const room = Room.started(6, seed);
+      expect(room.game.players.map((p) => p.id)).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
+      orders.add(room.ids_("undercover")[0]!);
+    }
+    expect(orders.size).toBeGreaterThan(3);
+  });
+});

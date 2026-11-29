@@ -4,7 +4,7 @@ import { errorText } from "./lib/api";
 import { endReasonText, formatDuration, OUT_LABEL, playerName, ROLE_LABEL, WINNER_LABEL } from "./lib/labels";
 import type { RoomProps } from "./Room";
 import { VoteList } from "./Stage";
-import { Avatar, Button, Card } from "./ui/kit";
+import { Avatar, Button, Card, SeatContext } from "./ui/kit";
 
 export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { game: GameView; onClose: () => void }) {
   const result = game.result!;
@@ -25,7 +25,11 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
     onClose();
   };
 
+  // 结算页始终按这一局的参赛名单编号（回到大厅后大厅的序号可能已经变了）
+  const seats = new Map(game.players.map((p, i) => [p.id, i + 1]));
+
   return (
+    <SeatContext.Provider value={seats}>
     <div className="bg-bg animate-fade absolute inset-0 z-30 flex flex-col" role="dialog" aria-label="游戏结算" data-testid="result">
       <div className="scroll-y pt-safe px-safe flex-1">
         <div className="mx-auto flex max-w-lg flex-col gap-3 pb-4">
@@ -73,7 +77,10 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
               {game.players.map((p) => (
                 <li key={p.id} className="flex items-center gap-2.5">
                   <Avatar id={p.id} name={p.name} size={30} />
-                  <span className={`min-w-0 flex-1 truncate text-[15px] ${p.id === view.me ? "font-bold" : ""}`}>{p.name}</span>
+                  <span className={`min-w-0 flex-1 truncate text-[15px] ${p.id === view.me ? "font-bold" : ""}`}>
+                    <span className="text-mute font-normal">{seats.get(p.id)}号 </span>
+                    {p.name}
+                  </span>
                   {p.out && (
                     <span className="text-mute text-xs">
                       第 {Math.max(1, p.out.round)} 轮{OUT_LABEL[p.out.reason]}
@@ -153,5 +160,6 @@ export function ResultView({ conn, view, game, toast, onClose }: RoomProps & { g
         </div>
       </div>
     </div>
+    </SeatContext.Provider>
   );
 }

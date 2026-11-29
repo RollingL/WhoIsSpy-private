@@ -1,4 +1,4 @@
-import type { EndReason, GameView, OutReason, Phase, Role, Winner } from "../../shared/protocol";
+import type { EndReason, GameView, OutReason, Phase, Role, RoomView, Winner } from "../../shared/protocol";
 
 export const PHASE_LABEL: Record<Phase, string> = {
   LOBBY: "等待准备",
@@ -43,6 +43,13 @@ export function endReasonText(reason: EndReason, forfeit: boolean, rounds = 5): 
     case "no_players":
       return "所有玩家都已退出或掉线，不判定胜负";
   }
+}
+
+/** 玩家序号：对局中（含结算阶段）按本局参赛名单，否则按大厅里的入座顺序。从 1 开始 */
+export function seatNumbers(view: RoomView): Map<string, number> {
+  const inGame = view.game && view.phase !== "LOBBY" && view.phase !== "COUNTDOWN";
+  const ids = inGame ? view.game!.players.map((p) => p.id) : view.users.filter((u) => u.seat).map((u) => u.id);
+  return new Map(ids.map((id, i) => [id, i + 1]));
 }
 
 export function playerName(game: GameView, id: string | null): string {

@@ -213,6 +213,8 @@ export class Engine {
         return this.playAgain(user);
       case "chat":
         return this.sendChat(user, action.text);
+      case "clear_chat":
+        return this.clearChat(user);
       case "set_avatar":
         return this.setAvatar(user, action);
       case "set_mode":
@@ -310,6 +312,15 @@ export class Engine {
     if (this.mode() === mode) return OK;
     this.s.mode = mode;
     this.system(`${user.name} 把玩法改成了「${GAME_MODES[mode].label}模式」`);
+    return OK;
+  }
+
+  /** 清空所有人的聊天记录。只能在没有对局进行时用，权限与修改游戏设置相同 */
+  private clearChat(user: User): Result {
+    if (!this.canConfigure(user)) return fail("not_allowed");
+    this.purgeChat = true;
+    this.chat = [];
+    this.system(`${user.name} 清空了聊天记录`);
     return OK;
   }
 
@@ -546,8 +557,8 @@ export class Engine {
       endedAt: null,
       seq: 0,
       round: 0,
-      // 再洗一次牌：发言顺序与身份无关
-      players: this.shuffle(players),
+      // 按大厅里的座位顺序排列（序号与开局前一致），与身份无关
+      players: this.seated().map((u) => players.find((p) => p.id === u.id)!),
       order: this.shuffle(players.map((p) => p.id)),
       words: { civilian: variant === "noword" ? "" : pair[swap ? 1 : 0], undercover: pair[swap ? 0 : 1] },
       mode,

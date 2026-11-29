@@ -22,7 +22,7 @@ import { autoColor, Avatar, Button, Card, Row, Sheet } from "./ui/kit";
 
 declare const __APP_VERSION__: string;
 
-type Page = "main" | "rename" | "avatar" | "rules" | "install";
+type Page = "main" | "rename" | "avatar" | "rules" | "install" | "clear";
 
 export function SettingsSheet({
   conn,
@@ -36,6 +36,7 @@ export function SettingsSheet({
   const theme = useThemePref();
   const me = view.users.find((u) => u.id === view.me)!;
   const inGame = Boolean(view.game?.active && view.game.players.some((p) => p.id === view.me));
+  const canClear = me.seat && (view.phase === "LOBBY" || view.phase === "GAME_RESULT");
 
   if (page === "rules") {
     return (
@@ -55,6 +56,33 @@ export function SettingsSheet({
     return (
       <Sheet title="选择头像" onClose={onClose}>
         <AvatarPicker conn={conn} view={view} toast={toast} />
+      </Sheet>
+    );
+  }
+  if (page === "clear") {
+    return (
+      <Sheet title="清空聊天记录" onClose={onClose}>
+        <div className="flex flex-col gap-3 pb-2">
+          <p className="text-[15px] leading-relaxed">
+            会把<strong>所有人</strong>屏幕上的聊天和对局消息全部清掉，清掉后找不回来。
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="soft" onClick={() => setPage("main")}>
+              取消
+            </Button>
+            <Button
+              variant="danger"
+              onClick={async () => {
+                const res = await conn.act({ a: "clear_chat" });
+                if (!res.ok) return toast(errorText(res.err));
+                toast("聊天记录已清空");
+                onClose();
+              }}
+            >
+              清空
+            </Button>
+          </div>
+        </div>
       </Sheet>
     );
   }
@@ -107,6 +135,11 @@ export function SettingsSheet({
         </Card>
         <GameOptions conn={conn} view={view} toast={toast} />
         <Card>
+          <Row
+            label="清空聊天记录"
+            value={canClear ? undefined : view.game?.active || view.phase === "COUNTDOWN" ? "游戏开始后不能使用" : "入座后才能使用"}
+            onClick={canClear ? () => setPage("clear") : undefined}
+          />
           <Row label="游戏规则" onClick={() => setPage("rules")} />
           <Row label="添加到主屏幕" onClick={() => setPage("install")} />
           <Row label="版本" value={`v${__APP_VERSION__}`} />

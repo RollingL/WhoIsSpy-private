@@ -263,6 +263,8 @@ export type Action =
   | { a: "rename"; name: string }
   | { a: "play_again" }
   | { a: "chat"; text: string }
+  /** 清空所有人的聊天记录（仅入座玩家、仅大厅或结算阶段） */
+  | { a: "clear_chat" }
   /** 更换自己的头像（随时可以换） */
   | { a: "set_avatar"; emoji: number | null; color: number | null }
   /** 切换玩法模式（权限同 set_option） */

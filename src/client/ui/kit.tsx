@@ -89,6 +89,9 @@ export function autoColor(id: string): string {
   return AVATAR_COLORS[hash % 8]!;
 }
 
+/** 玩家序号（用户 ID → 几号），由房间提供；头像右上角会显示 */
+export const SeatContext = createContext<ReadonlyMap<string, number>>(new Map());
+
 export function Avatar({
   id,
   name,
@@ -104,16 +107,26 @@ export function Avatar({
   choice?: AvatarChoice | null;
 }) {
   const chosen = useContext(AvatarContext).get(id);
+  const seat = useContext(SeatContext).get(id);
   const avatar = choice === undefined ? chosen : choice;
   const emoji = avatar?.emoji != null ? AVATAR_EMOJIS[avatar.emoji] : undefined;
   const color = avatar?.color != null ? AVATAR_COLORS[avatar.color] : undefined;
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${dim ? "opacity-35 grayscale" : ""}`}
+      className={`relative grid shrink-0 place-items-center rounded-full font-semibold text-white ${dim ? "opacity-35 grayscale" : ""}`}
       style={{ width: size, height: size, fontSize: size * (emoji ? 0.58 : 0.44), lineHeight: 1, background: color ?? autoColor(id) }}
     >
       {emoji ?? Array.from(name)[0]}
+      {seat !== undefined && choice === undefined && (
+        <span
+          data-testid="seat-no"
+          className="bg-ink text-bg border-card tnum absolute -top-1 -left-1.5 grid place-items-center rounded-full border font-bold"
+          style={{ minWidth: Math.max(14, size * 0.42), height: Math.max(14, size * 0.42), fontSize: Math.max(9, size * 0.28), padding: "0 2px" }}
+        >
+          {seat}
+        </span>
+      )}
     </span>
   );
 }

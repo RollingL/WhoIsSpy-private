@@ -1,10 +1,10 @@
 /** 聊天与对局动态：公共聊天、正式描述、系统消息、旁观频道都汇成一条时间线 */
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { LIMITS, visibleLength, type ChatMessage, type Phase } from "../shared/protocol";
 import { errorText } from "./lib/api";
 import { formatTime } from "./lib/labels";
 import type { RoomProps } from "./Room";
-import { Avatar } from "./ui/kit";
+import { Avatar, SeatContext } from "./ui/kit";
 
 const MUTED_HINT: Partial<Record<Phase, string>> = {
   WORD_REVEAL: "请先查看词语",
@@ -110,6 +110,7 @@ function Message({ m, mine }: { m: ChatMessage; mine: boolean }) {
     );
   }
   const name = m.name ?? "";
+  const seat = useContext(SeatContext).get(m.uid ?? "");
   const desc = m.kind === "desc";
   const spectator = m.ch === "spectator";
   return (
@@ -117,7 +118,10 @@ function Message({ m, mine }: { m: ChatMessage; mine: boolean }) {
       <Avatar id={m.uid ?? ""} name={name} size={28} />
       <div className={`flex max-w-[78%] min-w-0 flex-col ${mine ? "items-end" : "items-start"}`}>
         <span className={`text-mute mb-0.5 flex items-center gap-1.5 px-1 text-[11px] ${mine ? "flex-row-reverse" : ""}`}>
-          <span className="max-w-32 truncate">{name}</span>
+          <span className="max-w-32 truncate">
+            {seat !== undefined && `${seat}号 `}
+            {name}
+          </span>
           {desc && <span className="text-accent font-semibold">描述</span>}
           {spectator && <span className="bg-fill rounded px-1">旁观</span>}
           <time>{formatTime(m.ts)}</time>

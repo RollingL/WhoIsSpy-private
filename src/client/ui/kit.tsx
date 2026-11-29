@@ -5,7 +5,7 @@ import { AVATAR_COLORS, AVATAR_EMOJIS, type AvatarChoice } from "../../shared/pr
 type Variant = "primary" | "soft" | "plain" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-accent text-white active:opacity-80",
+  primary: "btn-primary active:opacity-80",
   soft: "bg-fill text-ink active:opacity-70",
   plain: "text-accent active:opacity-60",
   danger: "bg-accent-soft text-accent active:opacity-70",
@@ -20,7 +20,7 @@ export function Button({
     <button
       type="button"
       {...props}
-      className={`min-h-11 rounded-xl px-4 text-[15px] font-semibold disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
+      className={`min-h-11 rounded-2xl px-4 text-[15px] font-semibold disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
     />
   );
 }
@@ -35,7 +35,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label="关闭" className="animate-fade absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="animate-rise bg-bg relative flex max-h-[88%] flex-col rounded-t-2xl shadow-2xl">
+      <div className="animate-rise app-bg relative flex max-h-[88%] flex-col rounded-t-3xl shadow-2xl">
         <div className="flex shrink-0 items-center justify-between px-4 pt-3 pb-2">
           <h2 className="text-[17px] font-semibold">{title}</h2>
           <button type="button" onClick={onClose} className="bg-fill text-mute grid size-8 place-items-center rounded-full text-lg leading-none" aria-label="关闭">
@@ -114,7 +114,7 @@ export function Avatar({
   return (
     <span
       aria-hidden
-      className={`relative grid shrink-0 place-items-center rounded-full font-semibold text-white ${dim ? "opacity-35 grayscale" : ""}`}
+      className={`avatar relative grid shrink-0 place-items-center rounded-full font-semibold text-white ${dim ? "opacity-35 grayscale" : ""}`}
       style={{ width: size, height: size, fontSize: size * (emoji ? 0.58 : 0.44), lineHeight: 1, background: color ?? autoColor(id) }}
     >
       {emoji ?? Array.from(name)[0]}
@@ -153,5 +153,59 @@ export function Row({ label, value, onClick }: { label: string; value?: ReactNod
     </button>
   ) : (
     <div className={cls}>{inner}</div>
+  );
+}
+
+/**
+ * 吉祥物：戴礼帽和墨镜的小卧底，旁边两个看热闹的小团子。原创矢量图，随主题色变化。
+ * 纯装饰，读屏忽略。
+ */
+export function Mascot({ size = 96, friends = true, className = "" }: { size?: number; friends?: boolean; className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      className={className}
+      width={friends ? size * 1.5 : size}
+      height={size}
+      viewBox={friends ? "0 0 180 120" : "30 0 120 120"}
+      fill="none"
+    >
+      {friends && (
+        <>
+          <g>
+            <ellipse cx="34" cy="86" rx="24" ry="22" fill="#5aa2ff" />
+            <circle cx="26" cy="82" r="3" fill="#1d2a55" />
+            <circle cx="42" cy="82" r="3" fill="#1d2a55" />
+            <path d="M27 91q7 7 14 0" stroke="#1d2a55" strokeWidth="2.6" strokeLinecap="round" />
+            <path d="M16 56l-5-9M27 52l-1-10M38 54l4-9" stroke="#ffc83d" strokeWidth="4" strokeLinecap="round" />
+          </g>
+          <g>
+            <ellipse cx="150" cy="88" rx="22" ry="20" fill="#ff7b86" />
+            <path d="M140 84l7 3-7 3M160 84l-7 3 7 3" stroke="#5b1a26" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M144 95q6 5 12 0" stroke="#5b1a26" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M160 60l5-8M148 57l1-9" stroke="#ffc83d" strokeWidth="4" strokeLinecap="round" />
+          </g>
+        </>
+      )}
+      {/* 风衣 */}
+      <path d="M52 120c0-24 14-38 38-38s38 14 38 38z" fill="#2e2a44" />
+      <path d="M72 86l18 22 18-22-6-6H78z" fill="#3d3860" />
+      <path d="M66 92l12-12 12 28zM114 92l-12-12-12 28z" fill="#262238" />
+      {/* 脸 */}
+      <ellipse cx="90" cy="62" rx="27" ry="25" fill="#ffd9bd" />
+      <path d="M82 78q8 5 16 0" stroke="#8a4b3a" strokeWidth="2.6" strokeLinecap="round" />
+      {/* 墨镜 */}
+      <rect x="64" y="52" width="23" height="15" rx="7" fill="#15131f" />
+      <rect x="93" y="52" width="23" height="15" rx="7" fill="#15131f" />
+      <path d="M86 57h8" stroke="#15131f" strokeWidth="3" />
+      <path d="M69 56l6-2M98 56l6-2" stroke="#fff" strokeOpacity=".55" strokeWidth="2.4" strokeLinecap="round" />
+      {/* 礼帽 */}
+      <ellipse cx="90" cy="42" rx="44" ry="9" fill="#2e2a44" />
+      <path d="M60 42c0-22 8-34 30-34s30 12 30 34z" fill="#3d3860" />
+      <path d="M60 34h60v8H60z" fill="var(--accent-2, #8b6bff)" />
+      {/* 问号 */}
+      <path d="M134 22c0-8 14-9 14 0 0 6-7 6-7 13" stroke="var(--accent-2, #8b6bff)" strokeWidth="5" strokeLinecap="round" />
+      <circle cx="141" cy="44" r="3.2" fill="var(--accent-2, #8b6bff)" />
+    </svg>
   );
 }

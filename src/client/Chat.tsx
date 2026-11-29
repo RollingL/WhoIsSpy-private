@@ -132,7 +132,7 @@ function Message({ m, mine }: { m: ChatMessage; mine: boolean }) {
             desc
               ? "bg-accent-soft border-accent/40 border font-medium"
               : mine
-                ? "bg-accent text-white"
+                ? "bubble-mine"
                 : "bg-fill"
           } ${spectator ? "opacity-80" : ""}`}
         >
@@ -219,7 +219,7 @@ function Composer({
         <button
           type="submit"
           disabled={disabled || busy || length === 0 || over}
-          className="bg-accent grid size-8 shrink-0 place-items-center rounded-full text-white disabled:opacity-30"
+          className="btn-primary grid size-8 shrink-0 place-items-center rounded-full disabled:opacity-30"
           aria-label="发送"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

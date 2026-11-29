@@ -184,8 +184,8 @@ test("聊天：自动滚动、翻看历史时不跳动并提示未读、XSS 内�
   const evil = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
   await say(a, evil);
   await expect(log).toContainText(evil);
-  // 聊天里唯一允许出现的图片是头像（都在 /art/ 下）
-  expect(await log.locator('img:not([src^="/art/avatar-"]), script').count()).toBe(0);
+  // 聊天里唯一允许出现的图片是头像（都在 /art/<皮肤>/ 下）
+  expect(await log.locator('img:not([src^="/art/style1/avatar-"]), script').count()).toBe(0);
   expect(dialog).toBe(false);
 
   // 系统消息与用户消息在结构上有区分；消息带有昵称与时间
@@ -235,7 +235,7 @@ test.describe("头像", () => {
 
     // 别人看到的聊天头像马上变了（包括之前发的消息）
     await expect(mineOnB).toHaveAttribute("data-avatar", "8");
-    await expect(mineOnB.locator("img")).toHaveAttribute("src", "/art/avatar-08.webp");
+    await expect(mineOnB.locator("img")).toHaveAttribute("src", "/art/style1/avatar-08.webp");
     await a.getByRole("button", { name: "加入游戏" }).click();
     // 入座后头像角上多了序号
     await expect(b.getByTestId("player-小明").locator("span[aria-hidden]").first()).toHaveAttribute("data-avatar", "8");

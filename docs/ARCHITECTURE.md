@@ -99,7 +99,7 @@ LOBBY ⇄ COUNTDOWN → WORD_REVEAL → DESCRIBING → DISCUSSING → VOTING ─
 | 文件 | 作用 |
 |---|---|
 | `lib/connection.ts` | WebSocket 连接：自动重连（指数退避 + 抖动）、心跳、切回前台 / 网络恢复时立即检查 |
-| `lib/hooks.ts` | 倒计时、键盘适配（iOS 跟随 `visualViewport`；Android 等把页面压矮的情况由 `styles.css` 的高度媒体查询处理）、Service Worker 注册与更新提示 |
+| `lib/hooks.ts` | 倒计时、键盘适配（皮肤与明暗在 `lib/skin.ts`，素材在 `public/art/<皮肤>/`）（iOS 跟随 `visualViewport`；Android 等把页面压矮的情况由 `styles.css` 的高度媒体查询处理）、Service Worker 注册与更新提示 |
 | `App.tsx` / `NameScreen.tsx` | 入口、昵称页、连接异常页 |
 | `Room.tsx` / `Stage.tsx` / `Chat.tsx` / `Result.tsx` / `Sheets.tsx` | 房间主界面、当前阶段操作区、聊天、结算页、规则与设置面板 |
 | `sw.js` + `scripts/vite-sw-plugin.ts` | 手写的 Service Worker：只缓存页面外壳，`/api/*` 一律不碰 |

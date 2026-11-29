@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { formatDuration, GAME_MODES, MAX_PLAYERS, MIN_PLAYERS, type Action, type GameMode, type GameView } from "../shared/protocol";
 import { errorText } from "./lib/api";
 import { useCountdown } from "./lib/hooks";
-import { playerName, ROLE_LABEL } from "./lib/labels";
+import { playerName, ROLE_LABEL, ROLE_TONE } from "./lib/labels";
 import type { RoomProps } from "./Room";
-import { Avatar, Button } from "./ui/kit";
+import { Avatar, Button, RoleArt } from "./ui/kit";
 
 type GameAct = "confirm_word" | "end_discussion";
 
@@ -210,13 +210,16 @@ function WordCard({ word, mode, open, out }: { word: string; mode: GameMode; ope
       onClick={() => setPeek((v) => !v)}
       aria-label={shown ? `我的词语：${text}` : "点击查看我的词语"}
       data-testid="word-card"
-      className={`flex w-full items-center justify-between rounded-2xl px-4 text-left ${open ? "bg-accent-soft py-5" : "bg-fill py-2.5"}`}
+      className={`flex w-full items-center justify-between rounded-2xl px-4 text-left ${open ? "bg-accent-soft border-accent/40 border py-5" : "bg-fill py-2.5"}`}
     >
-      <span className="text-mute text-xs">
+      <span className="text-mute flex items-center gap-2.5 text-xs">
+        {open && !word && mode === "blank" && <RoleArt role="blank" height={64} />}
+        <span>
         我的词语{out ? "（已出局）" : ""}
         {!open && <span className="ml-1.5 opacity-70">{shown ? "点击隐藏" : "点击查看"}</span>}
+        </span>
       </span>
-      <span className={`font-black tracking-wide ${open ? "text-grad text-[30px]" : "text-lg"}`} data-testid="word">
+      <span className={`font-black tracking-wide ${open ? "text-grad font-display text-[30px]" : "text-lg"}`} data-testid="word">
         {shown ? text : "••••"}
       </span>
     </button>
@@ -275,7 +278,7 @@ function VotePanel({ view, game, busy, send, canVote }: InGameProps & { canVote:
               <span
                 aria-hidden
                 className={`absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full border-2 text-[10px] leading-none font-bold ${
-                  pick === p.id ? "text-accent border-white bg-white" : "border-mute/40"
+                  pick === p.id ? "border-bg bg-bg text-accent" : "border-mute/40"
                 }`}
               >
                 {pick === p.id ? "✓" : ""}
@@ -303,11 +306,12 @@ function RoundResult({ game }: { game: GameView }) {
   const votes = rec.tie?.votes ?? rec.votes ?? [];
   return (
     <div className="animate-pop flex flex-col gap-2" data-testid="round-result">
+      {out?.role && <RoleArt role={out.role} height={92} className="animate-pop mx-auto" />}
       <p className="text-center text-[15px] font-semibold">
         {out ? (
           <>
             {out.name} 被淘汰，身份是
-            <span className={out.role === "civilian" ? "text-good" : "text-accent"}>【{out.role ? ROLE_LABEL[out.role] : ""}】</span>
+            <span className={ROLE_TONE[out.role ?? "civilian"]}>【{out.role ? ROLE_LABEL[out.role] : ""}】</span>
           </>
         ) : rec.outcome === "tie" ? (
           "再次平票，本轮无人淘汰"

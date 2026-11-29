@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
-import { MAX_PLAYERS, type ChatMessage, type GameView, type RoomView } from "../shared/protocol";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { MAX_PLAYERS, type AvatarChoice, type ChatMessage, type GameView, type RoomView } from "../shared/protocol";
 import { Chat } from "./Chat";
 import { errorText } from "./lib/api";
 import type { RoomConnection, Snapshot } from "./lib/connection";
 import { applyUpdate, useCountdown, useUpdateReady } from "./lib/hooks";
+import { ART_AVATAR_COUNT, hasArt, rememberSkin } from "./lib/skin";
 import { PHASE_LABEL, ROLE_LABEL, seatNumbers } from "./lib/labels";
 import { ResultView } from "./Result";
 import { SettingsSheet } from "./Sheets";
 import { Stage } from "./Stage";
-import { Avatar, AvatarContext, Confirm, Mascot, SeatContext } from "./ui/kit";
+import { autoAvatar, Avatar, AvatarContext, Confirm, Hero, SeatContext } from "./ui/kit";
 
 export interface RoomProps {
   conn: RoomConnection;
@@ -31,7 +32,25 @@ export function Room({ conn, snap }: { conn: RoomConnection; snap: Snapshot }) {
   const endedGameId = game?.result ? game.id : null;
   useEffect(() => setResultOpen(endedGameId !== null && view.phase === "GAME_RESULT"), [endedGameId]);
   const remaining = useCountdown(view.endsAt, snap.clockOffset);
-  const avatars = useMemo(() => new Map(view.users.flatMap((u) => (u.avatar ? [[u.id, u.avatar] as const] : []))), [view.users]);
+  // 皮肤由房间决定：收到后立刻应用，并记在本机供下次打开时先用
+  const skin = view.skin;
+  useLayoutEffect(() => rememberSkin(skin), [skin]);
+  // 每个人的头像。图片皮肤下没挑头像的人自动分一张，并尽量避开别人已经在用的
+  const avatars = useMemo(() => {
+    const map = new Map<string, AvatarChoice>();
+    for (const u of view.users) if (u.avatar) map.set(u.id, u.avatar);
+    if (!hasArt(skin)) return map;
+    const used = new Set<number>();
+    for (const a of map.values()) if (a.emoji !== null) used.add(a.emoji % ART_AVATAR_COUNT);
+    for (const u of view.users) {
+      if (map.get(u.id)?.emoji != null) continue;
+      let index = autoAvatar(u.id);
+      for (let i = 0; i < ART_AVATAR_COUNT && used.has(index); i++) index = (index + 1) % ART_AVATAR_COUNT;
+      used.add(index);
+      map.set(u.id, { emoji: index, color: null });
+    }
+    return map;
+  }, [view.users, skin]);
   const seats = useMemo(() => seatNumbers(view), [view]);
   const updateReady = useUpdateReady();
 
@@ -59,8 +78,8 @@ export function Room({ conn, snap }: { conn: RoomConnection; snap: Snapshot }) {
       {/* 有弹层时，底下的界面对触摸与读屏都不可操作 */}
       <div className="flex min-h-0 flex-1 flex-col" inert={showResult || settings || confirmLeave}>
       <header className="pt-safe px-safe flex shrink-0 items-center gap-2 pb-2">
-        <Mascot size={34} friends={false} className="kbd-hide -mr-1 shrink-0" />
-        <h1 className="text-grad text-[19px] font-black tracking-tight">谁是卧底</h1>
+        <Hero size={36} className="kbd-hide" />
+        <h1 className="text-grad font-display text-[20px] font-black">谁是卧底</h1>
         <span className="bg-accent-soft text-accent rounded-full px-2.5 py-1 text-xs font-bold" data-testid="phase">
           {game?.active && game.round > 0 ? `第 ${game.round} 轮 · ` : ""}
           {PHASE_LABEL[view.phase]}
@@ -92,7 +111,7 @@ export function Room({ conn, snap }: { conn: RoomConnection; snap: Snapshot }) {
       </header>
 
       {!online && (
-        <div role="status" className="bg-warn px-4 py-1.5 text-center text-xs font-medium text-white">
+        <div role="status" className="bg-warn text-bg px-4 py-1.5 text-center text-xs font-medium">
           网络连接中断，正在重新连接…
         </div>
       )}

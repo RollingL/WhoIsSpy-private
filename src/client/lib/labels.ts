@@ -16,6 +16,9 @@ export const PHASE_LABEL: Record<Phase, string> = {
 
 export const ROLE_LABEL: Record<Role, string> = { civilian: "平民", undercover: "卧底", blank: "白板" };
 
+/** 各身份的文字颜色：平民墨绿、卧底绯红、白板米金 */
+export const ROLE_TONE: Record<Role, string> = { civilian: "text-good", undercover: "text-spy", blank: "text-accent" };
+
 export const WINNER_LABEL: Record<Winner, string> = {
   civilian: "平民获胜",
   undercover: "卧底获胜",

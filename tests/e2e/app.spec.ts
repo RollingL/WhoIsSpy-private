@@ -27,22 +27,65 @@ test("昵称：校验、重复提示、记住昵称、在设置里修改 @smoke"
   await b.context().close();
 });
 
-test("主题切换与规则说明", async ({ join }) => {
+test("皮肤：入座玩家切换后所有人一起变，刷新后保持；经典皮肤可以选明暗和表情头像", async ({ join }) => {
   const a = await join("主题君");
+  const b = await join("旁观君");
+  // 默认是「夜色」，背景图能正常加载
+  for (const p of [a, b]) await expect(p.locator("html")).toHaveAttribute("data-skin", "style1");
+  await expect(a.locator("body")).toHaveCSS("background-image", /art\/style1\/bg\.webp/);
+  expect((await a.request.get("/art/style1/bg.webp")).ok()).toBe(true);
+
+  // 旁观者不能换；入座后可以
+  await b.getByRole("button", { name: "设置" }).click();
+  await expect(b.getByRole("radiogroup", { name: "皮肤" }).getByRole("radio", { name: "经典" })).toBeDisabled();
+  await b.getByRole("button", { name: "关闭" }).last().click();
+  await a.getByRole("button", { name: "加入游戏" }).click();
+  await a.getByRole("button", { name: "设置" }).click();
+  await a.getByRole("radiogroup", { name: "皮肤" }).getByRole("radio", { name: "派对" }).click();
+  for (const p of [a, b]) {
+    await expect(p.locator("html")).toHaveAttribute("data-skin", "style2");
+    await expect(p.locator("html")).toHaveAttribute("data-theme", "light");
+  }
+  await expect(b.locator("body")).toHaveCSS("background-image", /art\/style2\/bg\.webp/);
+  await expect(b.getByTestId("chat-log")).toContainText("主题君 把皮肤换成了「派对」");
+
+  // 换成经典：所有人回到紫色界面，头像变回文字 / 表情
+  await a.getByRole("radiogroup", { name: "皮肤" }).getByRole("radio", { name: "经典" }).click();
+  for (const p of [a, b]) await expect(p.locator("html")).toHaveAttribute("data-skin", "classic");
+  await expect(b.locator("body")).not.toHaveCSS("background-image", /art\//);
+  await expect(b.getByTestId("player-主题君").locator("span[aria-hidden]").first()).toHaveText("主1");
   const html = a.locator("html");
   await expect(html).toHaveAttribute("data-theme", "light");
-  await a.getByRole("button", { name: "设置" }).click();
   await a.getByRole("radio", { name: "深色" }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(b.locator("html")).toHaveAttribute("data-theme", "light"); // 明暗是各人自己的
   await a.reload();
-  await expect(html).toHaveAttribute("data-theme", "dark"); // 刷新后保持
+  await expect(html).toHaveAttribute("data-skin", "classic"); // 刷新后保持
+  await expect(html).toHaveAttribute("data-theme", "dark");
   await a.getByRole("button", { name: "设置" }).click();
   await a.getByRole("radio", { name: "跟随系统" }).click();
   await a.emulateMedia({ colorScheme: "dark" });
   await expect(html).toHaveAttribute("data-theme", "dark");
   await a.emulateMedia({ colorScheme: "light" });
   await expect(html).toHaveAttribute("data-theme", "light");
+  // 经典皮肤的头像：表情 + 底色
+  await a.getByRole("button", { name: /^头像/ }).click();
+  await a.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "🦊" }).click();
+  await a.getByRole("radiogroup", { name: "头像底色" }).getByRole("radio", { name: "颜色 5" }).click();
+  const onB = b.getByTestId("player-主题君").locator("span[aria-hidden]").first();
+  await expect(onB).toHaveText("🦊1");
+  await expect(onB).toHaveCSS("background-color", "rgb(59, 111, 181)");
+  await a.getByRole("button", { name: "关闭" }).last().click();
+  // 换回夜色：同一个选择显示成那套素材里对应的头像图（🦊 是第 4 个）
+  await a.getByRole("button", { name: "设置" }).click();
+  await a.getByRole("radiogroup", { name: "皮肤" }).getByRole("radio", { name: "夜色" }).click();
+  await expect(onB).toHaveAttribute("data-avatar", "4");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await a.getByRole("button", { name: "关闭" }).last().click();
 
+
+  // 规则说明、添加到主屏幕
+  await a.getByRole("button", { name: "设置" }).click();
   await a.getByRole("button", { name: "游戏规则" }).click();
   await expect(a.getByRole("dialog", { name: "游戏规则" })).toContainText("连续 3 轮无人淘汰");
   await a.keyboard.press("Escape");
@@ -141,7 +184,8 @@ test("聊天：自动滚动、翻看历史时不跳动并提示未读、XSS 内�
   const evil = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
   await say(a, evil);
   await expect(log).toContainText(evil);
-  expect(await log.locator("img, script").count()).toBe(0);
+  // 聊天里唯一允许出现的图片是头像（都在 /art/<皮肤>/ 下）
+  expect(await log.locator('img:not([src^="/art/style1/avatar-"]), script').count()).toBe(0);
   expect(dialog).toBe(false);
 
   // 系统消息与用户消息在结构上有区分；消息带有昵称与时间
@@ -163,8 +207,10 @@ test("自己发的消息和别人的一样显示昵称与头像", async ({ join 
     const msg = page.getByTestId("chat-log").locator('[data-kind="user"]').last();
     await expect(msg).toContainText("小明");
     await expect(msg).toContainText("我说的话");
-    // 头像显示昵称的第一个字
-    await expect(msg.locator("span[aria-hidden]").first()).toHaveText("小");
+    // 没挑头像时自动分到一张头像图
+    await expect(msg.locator("span[aria-hidden]").first()).toHaveAttribute("data-avatar", /^\d+$/);
+    await expect(msg.locator("img")).toHaveJSProperty("complete", true);
+    expect(await msg.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   }
 });
 
@@ -172,27 +218,28 @@ test.describe("头像", () => {
   // 掉线 1 秒后就被移出房间，用来验证头像是跟着身份保存的
   test.use({ timings: { offlineGrace: 1000 } });
 
-  test("在设置里挑选表情和底色，其他人立刻看到；离开房间再回来头像还在", async ({ join }) => {
+  test("在设置里挑选头像，其他人立刻看到；离开房间再回来头像还在", async ({ join }) => {
     const a = await join("小明");
     const b = await join("小红");
     await say(a, "换头像之前");
     const mineOnB = b.getByTestId("chat-log").locator('[data-kind="user"]').last().locator("span[aria-hidden]").first();
-    await expect(mineOnB).toHaveText("小");
+    await expect(mineOnB).toHaveAttribute("data-avatar", /^\d+$/);
 
     await a.getByRole("button", { name: "设置" }).click();
     await a.getByRole("button", { name: /^头像/ }).click();
-    await a.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "🦊" }).click();
-    await a.getByRole("radiogroup", { name: "头像底色" }).getByRole("radio", { name: "颜色 5" }).click();
-    await expect(a.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "🦊" })).toBeChecked();
-    await expect(a.getByRole("radiogroup", { name: "头像底色" }).getByRole("radio", { name: "颜色 5" })).toBeChecked();
+    // 先随便点一张，再换成第 8 张（保证和自动分到的那张不是同一个状态）
+    await a.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "头像 3", exact: true }).click();
+    await a.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "头像 8", exact: true }).click();
+    await expect(a.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "头像 8", exact: true })).toBeChecked();
     await a.getByRole("button", { name: "关闭" }).last().click();
 
     // 别人看到的聊天头像马上变了（包括之前发的消息）
-    await expect(mineOnB).toHaveText("🦊");
-    await expect(mineOnB).toHaveCSS("background-color", "rgb(59, 111, 181)");
+    await expect(mineOnB).toHaveAttribute("data-avatar", "8");
+    await expect(mineOnB.locator("img")).toHaveAttribute("src", "/art/style1/avatar-08.webp");
     await a.getByRole("button", { name: "加入游戏" }).click();
     // 入座后头像角上多了序号
-    await expect(b.getByTestId("player-小明").locator("span[aria-hidden]").first()).toHaveText("🦊1");
+    await expect(b.getByTestId("player-小明").locator("span[aria-hidden]").first()).toHaveAttribute("data-avatar", "8");
+    await expect(b.getByTestId("player-小明").getByTestId("seat-no")).toHaveText("1");
 
     // 离开足够久被移出房间，再回来：头像还在
     await a.goto("about:blank");
@@ -201,7 +248,7 @@ test.describe("头像", () => {
     await a.goto("/");
     await expect(a.getByTestId("stage")).toBeVisible();
     await say(a, "我回来了");
-    await expect(mineOnB).toHaveText("🦊");
+    await expect(mineOnB).toHaveAttribute("data-avatar", "8");
   });
 });
 
@@ -363,14 +410,12 @@ test("昵称页可以先挑头像，进入后大家都能看到", async ({ join,
   const other = await join("阿强");
   const page = await newPage(browser, contextOptions, server, errors);
   await page.getByTestId("pick-avatar").click();
-  await page.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "🐼" }).click();
-  await page.getByRole("radiogroup", { name: "头像底色" }).getByRole("radio", { name: "颜色 5" }).click();
+  await page.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "头像 5", exact: true }).click();
   await page.getByRole("button", { name: "选好了" }).click();
   await expect(page.getByTestId("pick-avatar")).toContainText("头像已选好");
   await enter(page, "小明");
   await say(page, "我带着头像来了");
   const onOther = other.getByTestId("chat-log").locator('[data-kind="user"]').last().locator("span[aria-hidden]").first();
-  await expect(onOther).toHaveText("🐼");
-  await expect(onOther).toHaveCSS("background-color", "rgb(59, 111, 181)");
+  await expect(onOther).toHaveAttribute("data-avatar", "5");
   await page.context().close();
 });

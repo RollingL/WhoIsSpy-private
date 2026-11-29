@@ -24,6 +24,7 @@ import {
   type ChatMessage,
   type ErrorCode,
   type GameMode,
+  type Skin,
   type OptionKey,
   type ServerMessage,
   type SessionInfo,
@@ -488,6 +489,7 @@ function parseClientMessage(raw: string): { id: string; action: Action } | null 
   else if (a === "rename" && str(m.name)) action = { a, name: m.name };
   else if (a === "chat" && str(m.text)) action = { a, text: m.text };
   else if (a === "set_mode" && str(m.mode)) action = { a, mode: m.mode as GameMode };
+  else if (a === "set_skin" && str(m.skin)) action = { a, skin: m.skin as Skin };
   else if (a === "set_undercover" && Number.isInteger(m.count)) action = { a, count: m.count as number };
   else if (a === "set_avatar") {
     const avatar = normalizeAvatar(m);

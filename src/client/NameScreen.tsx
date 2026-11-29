@@ -3,7 +3,7 @@ import { LIMITS, normalizeName, type AvatarChoice } from "../shared/protocol";
 import { AvatarChooser } from "./AvatarChooser";
 import { errorText, postSession } from "./lib/api";
 import { isIOS, isStandalone, savedNickname } from "./lib/hooks";
-import { Avatar, Button, Mascot, Sheet } from "./ui/kit";
+import { Avatar, Button, Hero, Ornament, Sheet } from "./ui/kit";
 
 export function NameScreen({
   passcode,
@@ -34,10 +34,11 @@ export function NameScreen({
   return (
     <main className="pt-safe pb-safe px-safe scroll-y flex min-h-0 flex-1 flex-col">
       <form onSubmit={submit} className="mx-auto flex w-full max-w-sm my-auto flex-col gap-4 px-3 py-4">
-        <div className="mb-4 flex flex-col items-center gap-3">
-          <Mascot size={132} className="kbd-hide animate-bob" />
-          <h1 className="text-grad text-[34px] font-black tracking-tight">谁是卧底</h1>
-          <p className="text-mute text-sm">取个昵称，马上和朋友开一局</p>
+        <div className="mb-3 flex flex-col items-center gap-2">
+          <Hero size={176} className="kbd-hide" />
+          <h1 className="text-grad font-display mt-1 text-[38px] font-black">谁是卧底</h1>
+          <Ornament className="kbd-hide" />
+          <p className="text-mute kbd-hide mt-1 text-sm">取个昵称，马上和朋友开一局</p>
         </div>
         <button
           type="button"

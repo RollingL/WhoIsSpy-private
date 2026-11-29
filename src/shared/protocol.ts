@@ -65,6 +65,17 @@ export const GAME_OPTIONS: Readonly<Record<OptionKey, { label: string; choices: 
 };
 export const OPTION_KEYS = Object.keys(GAME_OPTIONS) as OptionKey[];
 
+/** 皮肤：整套界面的外观。全房间共用一套，有人切换后所有人一起变 */
+export type Skin = "classic" | "style1" | "style2";
+export const SKINS: Readonly<Record<Skin, { label: string; desc: string }>> = {
+  classic: { label: "经典", desc: "紫色渐变，表情头像。" },
+  style1: { label: "夜色", desc: "复古海报风，人物头像。" },
+  style2: { label: "派对", desc: "奶油色卡通风，动物头像。" },
+};
+export const SKIN_KEYS = Object.keys(SKINS) as Skin[];
+/** 没人换过皮肤时用哪一套。public/theme.js 里有一份同样的默认值，要一起改 */
+export const DEFAULT_SKIN: Skin = "style1";
+
 export const GAME_MODES: Readonly<Record<GameMode, { label: string; desc: string }>> = {
   classic: { label: "经典", desc: "只有平民和卧底。" },
   blank: {
@@ -237,6 +248,8 @@ export interface RoomView {
   settings: GameSettings;
   /** 下一局的玩法模式 */
   mode: GameMode;
+  /** 全房间共用的皮肤 */
+  skin: Skin;
   /** 下一局的卧底人数：0 表示自动。人数不够时开局会自动减少 */
   undercover: number;
   /** 我当前可以发言的频道；null 表示禁言 */
@@ -269,6 +282,7 @@ export type Action =
   | { a: "set_avatar"; emoji: number | null; color: number | null }
   /** 切换玩法模式（权限同 set_option） */
   | { a: "set_mode"; mode: GameMode }
+  | { a: "set_skin"; skin: Skin }
   /** 设置卧底人数，0 为自动（权限同 set_option） */
   | { a: "set_undercover"; count: number }
   /** 修改一项游戏设置（仅入座玩家、仅大厅或结算阶段） */

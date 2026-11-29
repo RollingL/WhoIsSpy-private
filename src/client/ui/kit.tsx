@@ -1,6 +1,7 @@
 /** 基础 UI 组件：按钮、底部面板、头像等 */
 import { createContext, useContext, useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { AVATAR_COLORS, AVATAR_EMOJIS, type AvatarChoice } from "../../shared/protocol";
+import { AVATAR_COLORS, AVATAR_EMOJIS, type AvatarChoice, type Role } from "../../shared/protocol";
+import { ART_AVATAR_COUNT, artSrc, hasArt, useSkin } from "../lib/skin";
 
 type Variant = "primary" | "soft" | "plain" | "danger";
 
@@ -34,15 +35,16 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose]);
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="关闭" className="animate-fade absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="animate-rise app-bg relative flex max-h-[88%] flex-col rounded-t-3xl shadow-2xl">
+      <button type="button" aria-label="关闭" className="animate-fade absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="animate-rise sheet-bg relative flex max-h-[88%] flex-col rounded-t-3xl shadow-2xl">
         <div className="flex shrink-0 items-center justify-between px-4 pt-3 pb-2">
           <h2 className="text-[17px] font-semibold">{title}</h2>
           <button type="button" onClick={onClose} className="bg-fill text-mute grid size-8 place-items-center rounded-full text-lg leading-none" aria-label="关闭">
             ×
           </button>
         </div>
-        <div className="scroll-y pb-safe px-4">{children}</div>
+        {/* key：换页（如设置 → 规则）时滚动位置回到顶部 */}
+        <div key={title} className="scroll-y pb-safe px-4">{children}</div>
       </div>
     </div>
   );
@@ -64,7 +66,7 @@ export function Confirm({
 }) {
   return (
     <div className="absolute inset-0 z-50 grid place-items-center px-8" role="alertdialog" aria-modal="true" aria-label={title}>
-      <div className="animate-fade absolute inset-0 bg-black/40" onClick={onCancel} />
+      <div className="animate-fade absolute inset-0 bg-black/60" onClick={onCancel} />
       <div className="animate-pop bg-card relative w-full max-w-xs rounded-2xl p-5 text-center shadow-2xl">
         <h2 className="text-[17px] font-semibold">{title}</h2>
         <p className="text-mute mt-2 text-sm leading-relaxed">{body}</p>
@@ -82,16 +84,27 @@ export function Confirm({
 /** 房间里每个人自选的头像（用户 ID → 选择）。由 Room 提供，Avatar 组件按 ID 自己查，调用处不用关心 */
 export const AvatarContext = createContext<ReadonlyMap<string, AvatarChoice>>(new Map());
 
-/** 没选底色时，按用户 ID 固定分配一个颜色 */
-export function autoColor(id: string): string {
+function hashId(id: string): number {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-  return AVATAR_COLORS[hash % 8]!;
+  return hash;
+}
+/** 经典皮肤：没选底色时，按用户 ID 固定分配一个颜色 */
+export function autoColor(id: string): string {
+  return AVATAR_COLORS[hashId(id) % 8]!;
+}
+/** 图片皮肤：没挑头像时，按用户 ID 固定分配一张 */
+export function autoAvatar(id: string): number {
+  return hashId(id) % ART_AVATAR_COUNT;
 }
 
-/** 玩家序号（用户 ID → 几号），由房间提供；头像右上角会显示 */
+/** 玩家序号（用户 ID → 几号），由房间提供；头像右下角会显示 */
 export const SeatContext = createContext<ReadonlyMap<string, number>>(new Map());
 
+/**
+ * 头像。玩家保存的是一个下标（外加经典皮肤用的底色）：
+ * 经典皮肤把它显示成表情，图片皮肤显示成那套素材里的第几张头像，所以换皮肤后每个人的头像会跟着换一套。
+ */
 export function Avatar({
   id,
   name,
@@ -106,9 +119,45 @@ export function Avatar({
   /** 直接指定头像（预览用）；不传则按 ID 查房间里的选择 */
   choice?: AvatarChoice | null;
 }) {
+  const skin = useSkin();
   const chosen = useContext(AvatarContext).get(id);
   const seat = useContext(SeatContext).get(id);
   const avatar = choice === undefined ? chosen : choice;
+  const badge = seat !== undefined && choice === undefined && (
+    <span
+      data-testid="seat-no"
+      className={`text-accent tnum absolute -right-1 -bottom-0.5 grid place-items-center rounded-full font-semibold ${hasArt(skin) ? "bg-bg border-accent/50 border" : "bg-raised"}`}
+      style={{ minWidth: Math.max(14, size * 0.38), height: Math.max(14, size * 0.38), fontSize: Math.max(9, size * 0.25), padding: "0 2px" }}
+    >
+      {seat}
+    </span>
+  );
+
+  if (hasArt(skin)) {
+    // 还没有身份（昵称页）又没挑头像时，显示一个问号占位
+    const index = avatar?.emoji != null ? avatar.emoji % ART_AVATAR_COUNT : id ? autoAvatar(id) : null;
+    return (
+      <span
+        aria-hidden
+        data-avatar={index === null ? "auto" : index + 1}
+        className={`relative grid shrink-0 place-items-center rounded-full ${dim ? "opacity-40 grayscale" : ""}`}
+        style={{ width: size, height: size }}
+      >
+        {index === null ? (
+          <span
+            className="border-accent/60 text-accent bg-raised grid size-full place-items-center rounded-full border font-semibold"
+            style={{ fontSize: size * 0.46, lineHeight: 1 }}
+          >
+            ?
+          </span>
+        ) : (
+          <img src={artSrc(skin, `avatar-${String(index + 1).padStart(2, "0")}`)} alt="" width={size} height={size} draggable={false} className="size-full rounded-full" />
+        )}
+        {badge}
+      </span>
+    );
+  }
+
   const emoji = avatar?.emoji != null ? AVATAR_EMOJIS[avatar.emoji] : undefined;
   const color = avatar?.color != null ? AVATAR_COLORS[avatar.color] : undefined;
   return (
@@ -118,15 +167,7 @@ export function Avatar({
       style={{ width: size, height: size, fontSize: size * (emoji ? 0.58 : 0.44), lineHeight: 1, background: color ?? autoColor(id) }}
     >
       {emoji ?? Array.from(name)[0]}
-      {seat !== undefined && choice === undefined && (
-        <span
-          data-testid="seat-no"
-          className="bg-raised text-accent tnum absolute -right-1 -bottom-0.5 grid place-items-center rounded-full font-semibold"
-          style={{ minWidth: Math.max(13, size * 0.36), height: Math.max(13, size * 0.36), fontSize: Math.max(9, size * 0.25), padding: "0 2px" }}
-        >
-          {seat}
-        </span>
-      )}
+      {badge}
     </span>
   );
 }
@@ -153,6 +194,34 @@ export function Row({ label, value, onClick }: { label: string; value?: ReactNod
     </button>
   ) : (
     <div className={cls}>{inner}</div>
+  );
+}
+
+/** 身份图：卧底、平民、白板三张徽章（素材图）。经典皮肤没有图，什么都不显示。纯装饰，读屏忽略 */
+export function RoleArt({ role, height, className = "" }: { role: Role; height: number; className?: string }) {
+  const skin = useSkin();
+  if (!hasArt(skin)) return null;
+  return <img src={artSrc(skin, `role-${role}`)} alt="" aria-hidden draggable={false} height={height} style={{ height, width: "auto" }} className={`shrink-0 ${className}`} />;
+}
+
+/** 首页和顶栏的主视觉：经典皮肤是吉祥物，图片皮肤是卧底的身份图 */
+export function Hero({ size, className = "" }: { size: number; className?: string }) {
+  const skin = useSkin();
+  if (hasArt(skin)) return <RoleArt role="undercover" height={size} className={className} />;
+  return <Mascot size={size > 60 ? size * 0.75 : size * 0.95} friends={size > 60} className={`${className} ${size > 60 ? "animate-bob" : ""}`} />;
+}
+
+/** 小分隔线，中间一颗四角星，和身份图里的花纹呼应。经典皮肤不显示 */
+export function Ornament({ className = "" }: { className?: string }) {
+  const skin = useSkin();
+  if (!hasArt(skin)) return null;
+  return (
+    <svg aria-hidden className={className} width="150" height="14" viewBox="0 0 150 14" fill="var(--accent)">
+      <path d="M75 0l2.4 4.6L82 7l-4.6 2.4L75 14l-2.4-4.6L68 7l4.6-2.4z" />
+      <path d="M62 7L18 5.6v2.8zM88 7l44-1.4v2.8z" />
+      <circle cx="10" cy="7" r="1.8" />
+      <circle cx="140" cy="7" r="1.8" />
+    </svg>
   );
 }
 

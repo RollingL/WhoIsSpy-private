@@ -3,6 +3,7 @@ import type {
   AvatarChoice,
   EndReason,
   GameMode,
+  Skin,
   GameSettings,
   OutReason,
   Phase,
@@ -77,6 +78,8 @@ export interface RoomState {
   settings?: Partial<GameSettings>;
   /** 下一局的玩法模式；没设置过则为经典 */
   mode?: GameMode;
+  /** 全房间共用的皮肤；没换过则用默认的 */
+  skin?: Skin;
   /** 玩家指定的卧底人数；没有或 0 表示自动 */
   undercover?: number;
 }

@@ -11,7 +11,9 @@
 import {
   BLANK_MIN_PLAYERS,
   formatDuration,
+  DEFAULT_SKIN,
   GAME_MODES,
+  SKINS,
   GAME_OPTIONS,
   maxUndercover,
   UNDERCOVER_CHOICES,
@@ -25,6 +27,7 @@ import {
   type EndReason,
   type ErrorCode,
   type GameMode,
+  type Skin,
   type GameSettings,
   type OptionKey,
   type OutReason,
@@ -143,6 +146,12 @@ export class Engine {
     return this.s.mode ?? "classic";
   }
 
+  /** 全房间共用的皮肤 */
+  skin(): Skin {
+    const skin = this.s.skin;
+    return skin && Object.hasOwn(SKINS, skin) ? skin : DEFAULT_SKIN;
+  }
+
   /** 下一个需要定时器唤醒的时间点 */
   nextDeadline(): number | null {
     const { s } = this;
@@ -219,6 +228,8 @@ export class Engine {
         return this.setAvatar(user, action);
       case "set_mode":
         return this.setMode(user, action.mode);
+      case "set_skin":
+        return this.setSkin(user, action.skin);
       case "set_undercover":
         return this.setUndercover(user, action.count);
       case "set_option":
@@ -312,6 +323,16 @@ export class Engine {
     if (this.mode() === mode) return OK;
     this.s.mode = mode;
     this.system(`${user.name} 把玩法改成了「${GAME_MODES[mode].label}模式」`);
+    return OK;
+  }
+
+  /** 换皮肤：所有人的界面一起变。权限与修改游戏设置相同 */
+  private setSkin(user: User, skin: Skin): Result {
+    if (!Object.hasOwn(SKINS, skin)) return fail("bad_request");
+    if (!this.canConfigure(user)) return fail("not_allowed");
+    if (this.skin() === skin) return OK;
+    this.s.skin = skin;
+    this.system(`${user.name} 把皮肤换成了「${SKINS[skin].label}」`);
     return OK;
   }
 

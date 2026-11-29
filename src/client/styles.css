@@ -100,9 +100,14 @@
   background-clip: text;
   color: transparent;
 }
-/* 头像：白色描边加一点立体感 */
+/* 头像：纯色扁平，只留一圈细描边把它和背景分开 */
 .avatar {
-  box-shadow: 0 0 0 2px var(--raised), 0 3px 8px -3px rgba(60, 40, 140, 0.45), inset 0 -6px 10px -6px rgba(0, 0, 0, 0.28), inset 0 5px 8px -5px rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 0 2px var(--raised);
+}
+/* 聊天记录上边缘渐隐：滚上去的消息淡出，而不是被硬生生切掉一半 */
+.fade-top {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
 }
 @keyframes bob {
   0%, 100% { transform: translateY(0) rotate(-2deg); }

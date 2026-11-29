@@ -358,3 +358,19 @@ test("玩家序号与清空聊天记录", async ({ join }) => {
   await expect(b.getByTestId("chat-log")).toContainText("小明 清空了聊天记录");
   await expect(b.getByTestId("chat-log")).not.toContainText("我是二号");
 });
+
+test("昵称页可以先挑头像，进入后大家都能看到", async ({ join, browser, server, errors, contextOptions }) => {
+  const other = await join("阿强");
+  const page = await newPage(browser, contextOptions, server, errors);
+  await page.getByTestId("pick-avatar").click();
+  await page.getByRole("radiogroup", { name: "头像图案" }).getByRole("radio", { name: "🐼" }).click();
+  await page.getByRole("radiogroup", { name: "头像底色" }).getByRole("radio", { name: "颜色 5" }).click();
+  await page.getByRole("button", { name: "选好了" }).click();
+  await expect(page.getByTestId("pick-avatar")).toContainText("头像已选好");
+  await enter(page, "小明");
+  await say(page, "我带着头像来了");
+  const onOther = other.getByTestId("chat-log").locator('[data-kind="user"]').last().locator("span[aria-hidden]").first();
+  await expect(onOther).toHaveText("🐼");
+  await expect(onOther).toHaveCSS("background-color", "rgb(59, 111, 181)");
+  await page.context().close();
+});

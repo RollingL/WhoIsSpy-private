@@ -205,7 +205,7 @@ function Players({ view }: { view: RoomView }) {
             >
               <span className="relative">
                 <Avatar id={t.id} name={t.name} size={34} dim={t.dim} />
-                {t.offline && <span className="border-card bg-mute absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2" title="离线" />}
+                {t.offline && <span className="border-card bg-mute absolute -top-0.5 -right-0.5 size-3 rounded-full border-2" title="离线" />}
               </span>
               <span className={`max-w-full truncate text-[11px] leading-tight ${t.id === view.me ? "font-bold" : ""} ${t.dim ? "text-mute" : ""}`}>
                 {t.name}

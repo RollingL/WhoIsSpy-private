@@ -1,8 +1,6 @@
 /** 设置面板：改名、主题、游戏设置、规则、添加到主屏幕说明、版本信息 */
 import { useState, type FormEvent } from "react";
 import {
-  AVATAR_COLORS,
-  AVATAR_EMOJIS,
   formatDuration,
   GAME_MODES,
   GAME_OPTIONS,
@@ -18,7 +16,8 @@ import {
 import { errorText } from "./lib/api";
 import { saveNickname, setThemePref, useThemePref, type ThemePref } from "./lib/hooks";
 import type { RoomProps } from "./Room";
-import { autoColor, Avatar, Button, Card, Row, Sheet } from "./ui/kit";
+import { AvatarChooser } from "./AvatarChooser";
+import { Avatar, Button, Card, Row, Sheet } from "./ui/kit";
 
 declare const __APP_VERSION__: string;
 
@@ -159,87 +158,15 @@ function AvatarPicker({ conn, view, toast }: Pick<RoomProps, "conn" | "view" | "
   const me = view.users.find((u) => u.id === view.me)!;
   const current: AvatarChoice = me.avatar ?? { emoji: null, color: null };
   const [busy, setBusy] = useState(false);
-  const firstChar = Array.from(me.name)[0];
 
-  const set = async (patch: Partial<AvatarChoice>) => {
+  const set = async (next: AvatarChoice) => {
     setBusy(true);
-    const res = await conn.act({ a: "set_avatar", ...current, ...patch });
+    const res = await conn.act({ a: "set_avatar", ...next });
     setBusy(false);
     if (!res.ok) toast(errorText(res.err));
   };
-  const cell = (on: boolean) =>
-    `grid aspect-square place-items-center rounded-xl border-2 ${on ? "border-accent bg-accent-soft" : "bg-card border-transparent"}`;
 
-  return (
-    <div className="flex flex-col gap-4 pb-2">
-      <div className="flex flex-col items-center gap-1.5 pt-1">
-        <Avatar id={me.id} name={me.name} size={72} />
-        <span className="text-mute text-xs">点一下就会换上，大家马上能看到</span>
-      </div>
-      <section>
-        <h3 className="text-mute mb-1.5 text-xs">图案</h3>
-        <div className="grid grid-cols-6 gap-1.5" role="radiogroup" aria-label="头像图案">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={current.emoji === null}
-            aria-label={`文字「${firstChar}」`}
-            disabled={busy}
-            onClick={() => void set({ emoji: null })}
-            className={`${cell(current.emoji === null)} text-lg font-semibold`}
-          >
-            {firstChar}
-          </button>
-          {AVATAR_EMOJIS.map((emoji, i) => (
-            <button
-              key={emoji}
-              type="button"
-              role="radio"
-              aria-checked={current.emoji === i}
-              aria-label={emoji}
-              disabled={busy}
-              onClick={() => void set({ emoji: i })}
-              className={`${cell(current.emoji === i)} text-2xl leading-none`}
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
-      </section>
-      <section>
-        <h3 className="text-mute mb-1.5 text-xs">底色</h3>
-        <div className="grid grid-cols-7 gap-1.5" role="radiogroup" aria-label="头像底色">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={current.color === null}
-            aria-label="自动"
-            disabled={busy}
-            onClick={() => void set({ color: null })}
-            className={cell(current.color === null)}
-          >
-            <span className="grid size-7 place-items-center rounded-full text-[10px] font-semibold text-white" style={{ background: autoColor(me.id) }}>
-              自动
-            </span>
-          </button>
-          {AVATAR_COLORS.map((color, i) => (
-            <button
-              key={color}
-              type="button"
-              role="radio"
-              aria-checked={current.color === i}
-              aria-label={`颜色 ${i + 1}`}
-              disabled={busy}
-              onClick={() => void set({ color: i })}
-              className={cell(current.color === i)}
-            >
-              <span className="size-7 rounded-full" style={{ background: color }} />
-            </button>
-          ))}
-        </div>
-      </section>
-    </div>
-  );
+  return <AvatarChooser id={me.id} name={me.name} value={current} busy={busy} hint="点一下就会换上，大家马上能看到" onChange={(v) => void set(v)} />;
 }
 
 /** 游戏设置：所有人共用一份，入座玩家在大厅里可以修改 */

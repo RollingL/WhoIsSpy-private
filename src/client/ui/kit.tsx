@@ -121,8 +121,8 @@ export function Avatar({
       {seat !== undefined && choice === undefined && (
         <span
           data-testid="seat-no"
-          className="bg-ink text-bg border-card tnum absolute -top-1 -left-1.5 grid place-items-center rounded-full border font-bold"
-          style={{ minWidth: Math.max(14, size * 0.42), height: Math.max(14, size * 0.42), fontSize: Math.max(9, size * 0.28), padding: "0 2px" }}
+          className="bg-raised text-accent tnum absolute -right-1 -bottom-0.5 grid place-items-center rounded-full font-semibold"
+          style={{ minWidth: Math.max(13, size * 0.36), height: Math.max(13, size * 0.36), fontSize: Math.max(9, size * 0.25), padding: "0 2px" }}
         >
           {seat}
         </span>

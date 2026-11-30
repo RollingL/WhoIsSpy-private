@@ -175,13 +175,15 @@ function Composer({
     setBusy(true);
     setError("");
     const id = (retryId.current ??= conn.newRequestId());
-    const res = await conn.act(action(text), id);
+    const sent = text;
+    const res = await conn.act(action(sent), id);
     setBusy(false);
     if (res.ok) {
-      setText("");
-      retryId.current = null;
+      // 等确认的这段时间里玩家可能已经在打下一条：只有输入框还是刚发出去的那条时才清空
+      setText((current) => (current === sent ? "" : current));
+      if (retryId.current === id) retryId.current = null;
     } else {
-      if (res.err !== "timeout" && res.err !== "offline") retryId.current = null;
+      if (res.err !== "timeout" && res.err !== "offline" && retryId.current === id) retryId.current = null;
       setError(`发送失败：${errorText(res.err)}`);
     }
     inputRef.current?.focus();

@@ -261,6 +261,73 @@ test("消息发送失败时有提示，且保留输入内容", async ({ join }) 
   await expect(composer(a)).toHaveValue("第六条");
 });
 
+test("等上一条消息确认时打的下一条不会被清空", async ({ join }) => {
+  const a = await join("手快侠");
+  // 让服务器发来的消息晚 400 毫秒到，模拟网络慢
+  await a.routeWebSocket(/\/api\//, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => void setTimeout(() => ws.send(m), 400));
+  });
+  await a.reload();
+  await expect(a.getByTestId("stage")).toBeVisible();
+  await composer(a).fill("第一条");
+  await composer(a).press("Enter");
+  await composer(a).fill("第二条还没打完");
+  await expect(a.getByText("第一条", { exact: true })).toBeVisible();
+  await expect(composer(a)).toHaveValue("第二条还没打完");
+  // 没有再打字的话，照常清空
+  await composer(a).press("Enter");
+  await expect(composer(a)).toHaveValue("");
+  await expect(a.getByText("第二条还没打完", { exact: true })).toBeVisible();
+});
+
+test("同一身份开第 4 个窗口：最旧的窗口提示已在别处打开，可以点回来继续", async ({ join }) => {
+  const first = await join("多开侠");
+  await first.getByRole("button", { name: "加入游戏" }).click();
+  const others = [];
+  for (let i = 0; i < 3; i++) {
+    const page = await first.context().newPage();
+    await page.goto("/");
+    await expect(page.getByTestId("stage")).toBeVisible();
+    others.push(page);
+  }
+  await expect(first.getByText("已在其他窗口打开")).toBeVisible();
+  await expect(first.getByTestId("stage")).toBeHidden();
+  await first.getByRole("button", { name: "在此处继续" }).click();
+  await expect(first.getByTestId("stage")).toBeVisible();
+  await expect(first.getByText("已在其他窗口打开")).toBeHidden();
+  for (const p of others) await p.close();
+});
+
+test("浏览器禁用本地存储时，换皮肤照样生效", async ({ browser, server, errors, contextOptions }) => {
+  const contexts: import("@playwright/test").BrowserContext[] = [];
+  const context = await browser.newContext({ ...contextOptions, baseURL: server.url });
+  contexts.push(context);
+  await context.addInitScript(() => {
+    const blocked = () => {
+      throw new DOMException("denied", "SecurityError");
+    };
+    Storage.prototype.getItem = blocked;
+    Storage.prototype.setItem = blocked;
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await enter(page, "无存储");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-skin", "style1");
+  await page.getByRole("button", { name: "加入游戏" }).click();
+  await page.getByRole("button", { name: "设置" }).click();
+  await page.getByRole("radiogroup", { name: "皮肤" }).getByRole("radio", { name: "派对" }).click();
+  await expect(html).toHaveAttribute("data-skin", "style2");
+  await page.getByRole("radiogroup", { name: "皮肤" }).getByRole("radio", { name: "经典" }).click();
+  await expect(html).toHaveAttribute("data-skin", "classic");
+  await page.getByRole("radio", { name: "深色" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await context.close();
+});
+
 test("断网提示与自动重连；回到前台时重新同步 @smoke", async ({ join }) => {
   const pages = await startGame(join, ["甲", "乙", "丙"]);
   const a = pages[0]!;

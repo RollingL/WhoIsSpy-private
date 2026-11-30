@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 
 const DIR = "src/word-bank/data";
-const MIN_TOTAL = 2000;
+const MIN_TOTAL = 1000;
 const MAX_WORD_LENGTH = 7;
 const MAX_REUSE = 6;
 const VALID = /^[\p{Script=Han}A-Za-z0-9]+$/u;

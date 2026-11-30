@@ -39,15 +39,17 @@ import {
 } from "../shared/protocol";
 import { BLANK_TABLE, MAX_PLAYERS, maxVoteRounds, MIN_PLAYERS, ROLE_TABLE, RULES, type Timings } from "./config";
 import type { Game, GamePlayer, RoomState, RoundRecord, User } from "./types";
+import { drawPair, pairKey, totalPairs, type PlayableCategory, type WordPair } from "../word-bank/pick";
 
-export type WordPair = readonly [string, string];
+export type { WordPair } from "../word-bank/pick";
 
 export interface EngineDeps {
   timings: Timings;
   /** 返回 [0, 1) 的随机数 */
   random: () => number;
   newId: () => string;
-  pairs: readonly WordPair[];
+  /** 当前可用的词库（按分类分组、带权重）；每次开局时读取，词库后台改动后立即生效 */
+  bank: () => readonly PlayableCategory[];
   maxOnline: number;
 }
 
@@ -63,6 +65,8 @@ export interface ChatOut {
 export type Result = { ok: true } | { ok: false; err: ErrorCode };
 const OK: Result = { ok: true };
 const fail = (err: ErrorCode): Result => ({ ok: false, err });
+/** 词库为空时的兜底（正常不会发生：服务端会退回内置词库） */
+const FALLBACK_PAIR: WordPair = ["苹果", "梨"];
 
 const ROLE_NAME: Record<Role, string> = { civilian: "平民", undercover: "卧底", blank: "白板" };
 const GAME_ACTIONS = new Set(["confirm_word", "describe", "end_discussion", "vote", "guess"]);
@@ -567,7 +571,8 @@ export class Engine {
     const table = { blank: 0, ...(variant === "blank" ? BLANK_TABLE : ROLE_TABLE)[seated.length]! };
     // 玩家指定了卧底人数：人数不够时自动减到允许的最大值
     if (s.undercover) table.undercover = Math.min(s.undercover, maxUndercover(seated.length, table.blank > 0));
-    const { pair, index } = this.pickPair();
+    const bank = deps.bank();
+    const pair = drawPair(bank, deps.random, new Set(s.recent)) ?? FALLBACK_PAIR;
     const swap = deps.random() < 0.5;
     const players: GamePlayer[] = seated.map((u, i) => ({
       id: u.id,
@@ -595,7 +600,7 @@ export class Engine {
       rounds: [],
       result: null,
     };
-    s.recent = [...s.recent, index].slice(-Math.min(RULES.recentPairs, Math.floor(deps.pairs.length / 2)));
+    s.recent = [...s.recent, pairKey(pair)].slice(-Math.min(RULES.recentPairs, Math.floor(totalPairs(bank) / 2)));
     for (const u of Object.values(s.users)) u.ready = false;
     const lineup =
       mode === "random"
@@ -604,16 +609,6 @@ export class Engine {
     // （随机模式下不公布人数）
     this.system(`游戏开始！本局 ${players.length} 人，${lineup}。请查看自己的词语`);
     this.setPhase("WORD_REVEAL", deps.timings.reveal, now);
-  }
-
-  private pickPair(): { pair: WordPair; index: number } {
-    const { pairs } = this.deps;
-    const recent = new Set(this.s.recent);
-    for (let i = 0; i < 32; i++) {
-      const index = Math.floor(this.deps.random() * pairs.length);
-      if (!recent.has(index) || i === 31) return { pair: pairs[index]!, index };
-    }
-    return { pair: pairs[0]!, index: 0 };
   }
 
   private beginRound(now: number): void {

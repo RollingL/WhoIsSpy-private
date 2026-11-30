@@ -46,7 +46,8 @@ src/client      前端（React + Tailwind），PWA 外壳
 src/server      Cloudflare Worker 入口 + GameRoom Durable Object
 src/game        游戏核心状态机（纯 TypeScript，不依赖 React / Cloudflare）
 src/shared      前后端共用的类型与通信协议
-src/word-bank   服务端词库（1369 组，不会打包进前端）
+src/word-bank   服务端词库：初始词库 JSON、在线词库存储、按分类权重抽词（不会打包进前端）
+src/admin       词库管理后台页面（/admin）
 public          图标、Manifest、响应头配置
 scripts         词库检查、图标生成、Service Worker 构建插件
 tests/unit          游戏逻辑单元测试
@@ -76,7 +77,8 @@ wrangler.jsonc  Cloudflare 部署配置
 | 昵称 / 描述 / 聊天长度上限 | `src/shared/protocol.ts` 里的 `LIMITS` |
 | 总在线人数上限（默认 32） | `wrangler.jsonc` 的 `MAX_ONLINE` |
 | 访问口令（可选） | `npx wrangler secret put ACCESS_PASSCODE` |
-| 词库 | `src/word-bank/data/*.json`，改完运行 `npm run words:check` |
+| 词库 | 线上以管理后台 `/admin` 里的为准（存在房间对象的数据库里，每次保存留历史版本）。`src/word-bank/data/*.json` 只是第一次启动时导入的初始词库，上线后改它不会影响线上 |
+| 管理后台密码 | Secret `ADMIN_PASSWORD`（`npx wrangler secret put ADMIN_PASSWORD`），不设置则后台不可用 |
 
 ## 需要知道的限制
 

@@ -410,6 +410,12 @@ test.describe("PWA", () => {
     expect(cached).toContain("/");
     expect(cached.some((p) => p.startsWith("/assets/"))).toBe(true);
     expect(cached.filter((p) => p.startsWith("/api"))).toEqual([]);
+    // 词库管理后台不属于游戏外壳：不缓存，装了游戏的浏览器也能正常打开后台
+    expect(cached.filter((p) => p.includes("admin"))).toEqual([]);
+    await page.goto("/admin");
+    await expect(page.getByText("管理员登录")).toBeVisible();
+    await page.goto("/");
+    await expect(page.getByTestId("stage")).toBeVisible();
 
     // 发布新版本：sw.js 内容变化 → 页面出现更新提示，但不会自己刷新
     const file = "dist/client/sw.js";

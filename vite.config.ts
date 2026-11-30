@@ -9,4 +9,8 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [react(), tailwindcss(), cloudflare(), serviceWorker(pkg.version)],
   build: { target: "es2022" },
+  environments: {
+    // 前端两个页面：游戏（index.html）和词库管理后台（admin.html，访问 /admin）
+    client: { build: { rollupOptions: { input: { main: "index.html", admin: "admin.html" } } } },
+  },
 });

@@ -54,7 +54,7 @@ export class Room {
       timings: this.timings,
       random: this.random,
       newId: () => `g${++this.ids}`,
-      pairs: PAIRS,
+      bank: () => [{ weight: 1, pairs: PAIRS }],
       maxOnline: this.maxOnline,
     });
   }

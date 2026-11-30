@@ -30,6 +30,8 @@ export function serviceWorker(version: string): Plugin {
     generateBundle(_options, bundle) {
       const built = Object.keys(bundle)
         .filter((f) => /\.(js|css)$/.test(f))
+        // 词库管理后台（admin.html）不属于游戏外壳，不缓存
+        .filter((f) => !f.startsWith("assets/admin-"))
         .map((f) => `/${f}`);
       const icons = readdirSync("public/icons").filter((f) => /\.(png|svg)$/.test(f)).map((f) => `/icons/${f}`);
       const art = readdirSync("public/art").flatMap((skin) =>

@@ -30,6 +30,9 @@ import {
   type SessionInfo,
 } from "../shared/protocol";
 import { WORD_PAIRS } from "../word-bank";
+import { totalPairs } from "../word-bank/pick";
+import { WordStore } from "../word-bank/store";
+import { AdminApi } from "./admin";
 
 const COOKIE = "sid";
 const SESSION_TTL_MS = 30 * 24 * 3600_000;
@@ -62,6 +65,8 @@ export class GameRoom extends DurableObject<Env> {
   private buckets = new Map<string, Bucket>();
   private passcodeFails = { count: 0, windowStart: 0 };
   private authTag: Promise<string> | null = null;
+  private words: WordStore;
+  private admin: AdminApi;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -82,12 +87,20 @@ export class GameRoom extends DurableObject<Env> {
     }
     const saved = this.sql.exec("SELECT v FROM kv WHERE k = 'room'").toArray()[0];
     this.state = saved ? (JSON.parse(saved.v as string) as RoomState) : newRoomState();
+    // 旧版本记录的是词对下标（数字），换成在线词库后已无意义：丢掉
+    this.state.recent = (this.state.recent ?? []).filter((k) => typeof k === "string");
+    this.words = new WordStore(this.sql, (fn) => ctx.storage.transactionSync(fn));
+    this.admin = new AdminApi(env, this.words);
     this.savedJson = stableJson(this.state);
     this.deps = {
       timings: readTimings(env),
       random: () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32,
       newId: () => randomHex(8),
-      pairs: WORD_PAIRS,
+      // 在线词库（管理后台改完立即生效）；万一一个可用词组都没有，退回内置词库
+      bank: () => {
+        const bank = this.words.playable();
+        return totalPairs(bank) > 0 ? bank : [{ weight: 1, pairs: WORD_PAIRS }];
+      },
       maxOnline: Number(env.MAX_ONLINE) || 32,
     };
     // 心跳在运行时层自动应答，不会唤醒休眠中的对象
@@ -112,6 +125,7 @@ export class GameRoom extends DurableObject<Env> {
     if (url.pathname === "/api/session" && request.method === "GET") return this.getSession(request);
     if (url.pathname === "/api/session" && request.method === "POST") return this.postSession(request);
     if (url.pathname === "/api/ws" && request.method === "GET") return this.openSocket(request);
+    if (url.pathname.startsWith("/api/admin/")) return this.admin.handle(request, url.pathname);
     return json({ error: "not_found" }, 404);
   }
 

@@ -32,7 +32,7 @@
 | 完整源代码 | `src/` |
 | 可运行的 PWA | `npm run dev` 本地运行；`npm run build` 生成 `dist/` |
 | Cloudflare 部署配置 | `wrangler.jsonc`、`public/_headers` |
-| 游戏词库 | `src/word-bank/data/*.json` |
+| 游戏词库 | 线上：管理后台 `/admin`（数据在房间对象的 SQLite，`src/word-bank/store.ts`）；初始词库：`src/word-bank/data/*.json` |
 | 自动化测试 | `tests/` |
 | 游戏规则说明 | [docs/GAME_RULES.md](docs/GAME_RULES.md) |
 | 项目架构说明 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
@@ -102,3 +102,11 @@ Vite 8 + @cloudflare/vite-plugin、React 19、Tailwind CSS 4、TypeScript 7（�
 
 1. 用手机打开线上地址试玩一局；建议设置访问口令（见部署指南第 3 节）。
 2. 按实机清单在 iPhone 上验收，把发现的问题反馈回来修。
+
+## 词库管理后台（/admin）
+
+- 带密码（Secret `ADMIN_PASSWORD`）的网页后台：按分类浏览、搜索、添加、编辑、批量删除 / 移到分类 / 标为不常见，新建 / 改名 / 删除分类，调整各分类出现概率，查看历史版本并一键恢复。
+- 保存后下一局立即生效（进行中的一局不受影响）。每次保存存一个完整的历史版本，保留最近 100 个。
+- 抽词规则：先按分类权重抽一个分类（权重 0 的不出现），再在分类里随机抽一组，尽量避开最近用过的 400 组；标为「不常见」的词组保留在词库里但不会被抽到。
+- 按用户要求不做批量导入界面；新词由 Claude 生成后通过后台接口导入（接口会自动查重，正反顺序算同一组）。
+- 线上第一次启动时把 `data/*.json` 导入数据库（10 个分类，权重都是 10）；之后改 JSON 不影响线上。数据库里没有任何可用词组时退回内置词库。

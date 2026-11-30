@@ -70,8 +70,8 @@ export interface RoomState {
   kickAt: number | null;
   users: Record<string, User>;
   game: Game | null;
-  /** 最近使用过的词对下标 */
-  recent: number[];
+  /** 最近使用过的词组（pairKey 形式）。旧版本存的是数字下标，读取时会丢弃 */
+  recent: string[];
   /** 房间变为无人的时间 */
   idleSince: number | null;
   /** 玩家在大厅里改过的设置（秒）；没改过的项沿用默认时长。旧版本保存的状态里没有这个字段 */

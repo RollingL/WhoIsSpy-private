@@ -30,6 +30,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return; // 交给浏览器直接走网络
 
+  // 词库管理后台是单独的页面，不走游戏外壳的缓存
+  if (url.pathname.startsWith("/admin")) return;
+
   if (request.mode === "navigate") {
     // 页面：缓存优先，保证弱网与离线时也能立刻打开外壳；新版本由更新流程切换
     event.respondWith(caches.match("/", { cacheName: CACHE }).then((hit) => hit ?? fetch(request)));

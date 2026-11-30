@@ -70,21 +70,22 @@ export function App() {
       </Centered>
     );
   }
-  if (boot === "room" && snap.view) return <Room conn={conn} snap={snap} />;
-  if (boot === "room" && snap.status === "full") {
-    return (
-      <Centered>
-        <p className="text-lg font-semibold">房间已满</p>
-        <p className="text-mute text-sm">在线人数已达上限，有人离开后会自动进入</p>
-      </Centered>
-    );
-  }
+  // 被其他窗口顶掉的连接不会自动重连：要排在房间界面之前判断，否则会一直停在旧画面上
   if (boot === "room" && snap.status === "replaced") {
     return (
       <Centered>
         <p className="text-lg font-semibold">已在其他窗口打开</p>
         <p className="text-mute text-sm">同一身份最多同时打开 3 个窗口</p>
         <Button onClick={() => conn.retryNow()}>在此处继续</Button>
+      </Centered>
+    );
+  }
+  if (boot === "room" && snap.view) return <Room conn={conn} snap={snap} />;
+  if (boot === "room" && snap.status === "full") {
+    return (
+      <Centered>
+        <p className="text-lg font-semibold">房间已满</p>
+        <p className="text-mute text-sm">在线人数已达上限，有人离开后会自动进入</p>
       </Centered>
     );
   }

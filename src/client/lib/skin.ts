@@ -22,7 +22,12 @@ const THEME_COLOR: Record<Skin, { light: string; dark: string }> = {
 const listeners = new Set<() => void>();
 const media = window.matchMedia("(prefers-color-scheme: dark)");
 
+/** 本次打开期间的当前值。本机存储只负责「下次打开还记得」，存储不可用时界面照样能切换 */
+const current = new Map<string, string>();
+
 function read(key: string): string | null {
+  const now = current.get(key);
+  if (now !== undefined) return now;
   try {
     return localStorage.getItem(key);
   } catch {
@@ -30,6 +35,7 @@ function read(key: string): string | null {
   }
 }
 function write(key: string, value: string): void {
+  current.set(key, value);
   try {
     localStorage.setItem(key, value);
   } catch {

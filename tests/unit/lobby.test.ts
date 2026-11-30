@@ -306,6 +306,27 @@ describe("清空聊天记录", () => {
 });
 
 describe("玩家序号", () => {
+  it("序号按入座先后排：先进房间、后入座的人排在已入座玩家后面", () => {
+    const room = lobby(4);
+    for (const id of ["p3", "p2", "p4"]) room.act(id, { a: "join" });
+    const seated = () => room.view("p1").users.filter((u) => u.seat).map((u) => u.id);
+    expect(seated()).toEqual(["p3", "p2", "p4"]);
+    room.act("p1", { a: "join" }); // 最早进房间的人最后入座
+    expect(seated()).toEqual(["p3", "p2", "p4", "p1"]);
+    // 离座再入座：排到最后，其他人依次前移
+    room.act("p3", { a: "leave" });
+    room.act("p3", { a: "join" });
+    expect(seated()).toEqual(["p2", "p4", "p1", "p3"]);
+    // 重复点加入、掉线重连都不改变顺序
+    room.act("p2", { a: "join" });
+    room.disconnect("p2");
+    room.connect("p2");
+    expect(seated()).toEqual(["p2", "p4", "p1", "p3"]);
+    for (const id of seated()) room.act(id, { a: "ready", on: true });
+    room.advance(T.countdown);
+    expect(room.game.players.map((p) => p.id)).toEqual(["p2", "p4", "p1", "p3"]);
+  });
+
   it("对局里的玩家顺序与大厅入座顺序一致，和身份无关", () => {
     const orders = new Set<string>();
     for (let seed = 1; seed <= 20; seed++) {

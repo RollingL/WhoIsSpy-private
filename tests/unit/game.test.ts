@@ -394,6 +394,26 @@ describe("平票", () => {
     expect(room.engine().legalTargets(b)).toEqual([]);
   });
 
+  it("重投中途候选人退出：没有可投对象的人自动弃票，其他人投完立刻结算，不用干等", () => {
+    const { room, a, b } = tied();
+    room.describeAll();
+    expect(room.phase).toBe("TIE_VOTING");
+    room.act(a, { a: "leave" }); // 只剩 b 一个候选人，b 自己没人可投
+    expect(room.phase).toBe("TIE_VOTING");
+    expect(room.game.ballots[b]).toBeNull();
+    for (const id of room.alive()) if (id !== b) expect(room.g(id, "vote", { target: b })).toEqual({ ok: true });
+    expect(room.phase).not.toBe("TIE_VOTING");
+    expect(room.game.rounds[0]!.eliminated).toBe(b);
+  });
+
+  it("重投中途有人退出时，已经投出的票不会被改成弃票", () => {
+    const { room, a, b, c } = tied();
+    room.describeAll();
+    expect(room.g(b, "vote", { target: a })).toEqual({ ok: true });
+    room.act(c, { a: "leave" });
+    expect(room.game.ballots[b]).toBe(a);
+  });
+
   it("全员弃票：无人淘汰", () => {
     const room = Room.started(4);
     room.toVoting();

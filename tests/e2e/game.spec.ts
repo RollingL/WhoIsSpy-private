@@ -30,9 +30,13 @@ test("完整对局：进入、准备、看词、描述、讨论、投票、结�
   // 描述：只有当前发言人有输入框，其他人被禁言；描述实时同步给所有人
   let described = 0;
   for (let turn = 0; turn < 4; turn++) {
-    const speakers = [];
-    for (const p of pages) if (await p.getByLabel("描述", { exact: true }).isVisible()) speakers.push(p);
-    expect(speakers).toHaveLength(1);
+    // 换人的消息到各个页面有先后，等所有页面都更新完再数
+    let speakers: typeof pages = [];
+    await expect(async () => {
+      speakers = [];
+      for (const p of pages) if (await p.getByLabel("描述", { exact: true }).isVisible()) speakers.push(p);
+      expect(speakers).toHaveLength(1);
+    }).toPass({ timeout: 3000 });
     const speaker = speakers[0]!;
     await expect(speaker.getByTestId("speaker")).toContainText("轮到你描述了");
     for (const p of pages) if (p !== speaker) await expect(composer(p)).toBeDisabled();
@@ -47,6 +51,7 @@ test("完整对局：进入、准备、看词、描述、讨论、投票、结�
 
   // 讨论：玩家聊天；旁观者的话只有旁观者能看到
   await expect(phase(a)).toContainText("自由讨论");
+  await expect(phase(b)).toContainText("自由讨论"); // 等发言的那个页面自己也切到讨论阶段再打字
   await say(b, "我怀疑有人在装");
   await expect(c.getByTestId("chat-log")).toContainText("我怀疑有人在装");
   await say(watcher, "旁观悄悄话");

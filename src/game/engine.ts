@@ -255,6 +255,10 @@ export class Engine {
     if (this.seated().length >= MAX_PLAYERS) return fail("full");
     user.seat = true;
     user.ready = false;
+    // 把刚入座的人挪到名单末尾：名单的先后就是入座的先后，
+    // 序号按入座顺序排，后入座的人不会挤到已入座玩家前面
+    delete this.s.users[user.id];
+    this.s.users[user.id] = user;
     return OK;
   }
 
@@ -649,8 +653,15 @@ export class Engine {
     g.ballots = {};
     this.setPhase(phase, this.duration("vote"), now);
     this.system(phase === "VOTING" ? "讨论结束，开始投票" : "平票玩家补充描述结束，请在平票玩家中重新投票");
-    // 没有合法投票对象的玩家自动弃票
-    for (const p of this.alive()) if (this.legalTargets(p.id).length === 0) g.ballots[p.id] = null;
+    this.autoAbstain();
+  }
+
+  /** 没有合法投票对象的玩家自动弃票（开始投票时，以及投票中途有人离开后都要检查） */
+  private autoAbstain(): void {
+    const g = this.s.game!;
+    for (const p of this.alive()) {
+      if (!(p.id in g.ballots) && this.legalTargets(p.id).length === 0) g.ballots[p.id] = null;
+    }
   }
 
   /** 某玩家当前可以投给谁 */
@@ -826,6 +837,8 @@ export class Engine {
     } else {
       g.queue = g.queue.filter((id) => !leaving.includes(id));
     }
+    // 投票中途有人离开，剩下的人可能已经没有可投的对象（如平票重投只剩一名候选人）
+    if (this.s.phase === "VOTING" || this.s.phase === "TIE_VOTING") this.autoAbstain();
   }
 
   // ================= 工具 =================

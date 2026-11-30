@@ -46,7 +46,7 @@ src/client      前端（React + Tailwind），PWA 外壳
 src/server      Cloudflare Worker 入口 + GameRoom Durable Object
 src/game        游戏核心状态机（纯 TypeScript，不依赖 React / Cloudflare）
 src/shared      前后端共用的类型与通信协议
-src/word-bank   服务端词库（1962 组，不会打包进前端）
+src/word-bank   服务端词库（1363 组，不会打包进前端）
 public          图标、Manifest、响应头配置
 scripts         词库检查、图标生成、Service Worker 构建插件
 tests/unit          游戏逻辑单元测试
